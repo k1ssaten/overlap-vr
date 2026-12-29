@@ -1,0 +1,57 @@
+# First use of Overlap VR
+
+[简体中文](first-use.zh-CN.md) | [Troubleshooting](troubleshooting.md) | [Data and privacy](privacy.md)
+
+**Measure at least two base stations before you stream to SteamVR.** The PC can stay off during the measurement. For the first connection, compare the six digits on both devices in the headset, then select **Allow**. The headset does not need root access.
+
+You need a PICO Space Pro, a Windows PC, two or more base stations and a SteamVR controller or tracker.
+Connect the headset and the PC to the same trusted local network.
+
+## Installation
+
+Get the two files from the [download page](https://github.com/k1ssaten/overlap-vr/releases/latest). Install one on the headset and one on the PC.
+
+**PC:** Exit SteamVR and run `Overlap-VR-…-setup.exe`. The installer has no digital signature. If Windows shows a warning, select **More info** and **Run anyway**.
+
+**Headset:**
+
+1. On the headset, open **Settings** > **General** > **About**. Select the software version again and again until **Developer** appears. Open it and turn on USB debugging.
+2. On the PC, download [platform-tools](https://developer.android.com/tools/releases/platform-tools) and extract it. Put the APK in the same folder.
+3. Connect the headset to the PC with a cable. Allow USB debugging in the headset.
+4. Type `cmd` in the address bar of this folder and press Enter. Run `adb install -r` with the name of the APK. `Success` means that the app is installed.
+
+## Measure the base stations
+
+1. Open Overlap on the headset. Select **Start measuring**. If the headset asks, give the app access to the cameras. The images stay on the headset.
+2. Look at a base station until its outline is complete. Points of light on the walls show the directions that you have not seen. The base station can be off during measurement.
+3. Then a ring of ticks appears around the base station. Look at the base station and move your body sideways. You can stay seated. When the full distance is about 30 cm, all ticks are lit. If you only turn your head, the ticks do not light up.
+4. After the check mark, find the next base station. Measure at least two. When **Finish** appears, you can select it, or look at another base station. While the app shows **Checking**, keep looking at the base station. While it shows **Saving the measurement**, keep the headset on.
+5. If the app asks for background activity, select **Allow background activity**. Allow the change in the system dialog. Otherwise the sync can stop about 30 seconds after you change apps.
+
+## Connect to the PC
+
+1. Install SteamVR on the PC. Start it once. Open Overlap. If the driver is missing, select **Install driver**. If the app asks for a restart, restart SteamVR.
+2. When the connection request appears on the headset, make sure that the PC shows the same six digits. Select **Allow**. The PC receives the positions of your head and the base stations.
+3. Stream to SteamVR. Then look at any base station.
+4. If the PC shows **Move sideways**, hold a controller or wear a tracker. Look at any base station and move to the left and to the right. Each ring shows a possible position of the controller or tracker.
+
+When the PC shows **Synced** or says that you can keep playing, move the controller or tracker. Make sure that the device in SteamVR is at the position of the actual device.
+
+Select **Settings** in the PC window or on the Overlap VR card in the SteamVR dashboard. The room view dims. To return on the PC, select the cross or click the room view. On the card, select **Done**. **Appearance** (PC only) and **Language** follow the system until you choose another one: the screen sign is for the system. In **Settings** on the PC, **Check now** looks for a newer version at once.
+
+Select **Devices** to see the base stations, controllers and trackers: the tracking state, the battery level and the serial number. Select a device to put a ring around it in the room view. If you have set the body part of a tracker in SteamVR, the app uses it. If not, wear the trackers after the sync, hold a controller in each hand, stand upright and walk a few steps. Small steps are sufficient. The app then tries to find the waist and the feet. This can take more than 10 seconds. It cannot find them while you sit or stand still. You can also select a tracker and choose the body part. The body part changes only the name in this app. It does not change the role in SteamVR. You can also turn off a wireless controller or tracker that has its own receiver and supports it. Select **Turn off**, then select it again to confirm. This can take 10 seconds for each device. To turn a device on again, press its button. For other devices the button does not appear. If you have OpenHouse, this needs a 1.x release from 1.0.5.
+
+To turn the base stations on and off with SteamVR, turn on **Auto base station power** in **Settings** on the PC. When SteamVR starts, the PC wakes the base stations in your room through Bluetooth. After SteamVR ends, the PC puts them to sleep. The PC must have Bluetooth, and this app must run. Before the first use, turn on the base stations manually. If a base station is too far from the PC, the connection can fail.
+
+While SteamVR is closed, you can also turn the base stations off and on in **Devices** on the PC. You do not need the headset or the switch above for that. The page shows only the base stations that SteamVR has located in this room.
+
+The key below the room view on the PC identifies the position sources. Click the view or press Tab to select it.
+Use the arrow keys to rotate the view. Use `+` and `-` to zoom. Press Home to reset the view.
+
+When you open the app again, look around first. If the app asks you to look at a base station, do so. If the positions do not return, measure again in the headset app. If you are still in SteamVR, stop the SteamVR stream first.
+
+**Measure again** starts from the beginning. If you leave before two stations are complete, the last measurement stays, and you can usually select **Resume** for three minutes. When **Finish** appears, you can still continue with the other stations.
+
+If you take the headset off during a measurement and the display stays off for more than approximately 2.5 seconds, the measurement ends. When you put the headset on again, the app window comes back. Follow the instructions in the window. After a shorter time, the guide continues.
+
+By default, the PC app starts with SteamVR. If the window does not open, use the Overlap icon in the Windows system tray.
