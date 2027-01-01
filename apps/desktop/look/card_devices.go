@@ -124,6 +124,11 @@ func (n *pen) device() {
 	left := n.r.X + cardLeft
 	if d.Kind != "tracker" {
 		n.y = b.facts(left, n.y+8, cardWords, 40, d)
+		if d.Help != "" {
+			t := n.text(whole(n.lang, d.Help), cardWords, n.k.Soft, s.FontSize(15.5), s.FixedLineHeight(23), s.Balance(true))
+			n.p.Text(t, left, n.y+8, n.k.Soft)
+			n.y += 8 + t.Height
+		}
 		n.foot = n.y - n.r.Y
 		return
 	}

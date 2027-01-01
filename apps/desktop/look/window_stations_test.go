@@ -817,3 +817,31 @@ func TestAllStandWithTheirRows(t *testing.T) {
 		p.Close()
 	}
 }
+
+// The page of a station that does not answer tells what to do, as the list does, until somebody tries again.
+func TestSilentStationTellsWhatToDo(t *testing.T) {
+	const what = "Check the distance and power, or restart the PC"
+	p := play(words.English, 900, 640, false)
+	defer p.Close()
+	p.show(stationsWith(t, "idle", "on", "no-answer", "on", "on"))
+	open := func(i int) {
+		p.win.openDevice(p.win.page.Peek().Devices[i].ID)
+		p.Advance(time.Second)
+	}
+	open(1)
+	if !p.HasText("No response") || !p.HasText(what) {
+		t.Error("the page of a silent station does not tell what to do")
+	}
+	busy := stationsWith(t, "waking", "on", "no-answer", "on", "on")
+	busy.Status.StationPower.Stations[1].State, busy.Status.StationPower.Stations[1].Busy = "waking", true
+	p.show(busy)
+	p.Advance(time.Second)
+	if p.HasText(what) {
+		t.Error("the advice stays while the station is tried again")
+	}
+	p.show(stationsWith(t, "idle", "on", "no-answer", "on", "on"))
+	open(0)
+	if p.HasText(what) {
+		t.Error("a station that answers has the advice of another one")
+	}
+}

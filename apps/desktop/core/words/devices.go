@@ -30,6 +30,8 @@ type Device struct {
 	Tracked bool `json:"tracked"`
 	// Note is what the picture says of a station, instead of a word about the tracking.
 	Note string `json:"note"`
+	// Help is what the user can do about that, on the page of this station. The list tells it for all of them together.
+	Help string `json:"help,omitempty"`
 	// Gone: it has no connection to its receiver, so it is most likely switched off.
 	Gone bool `json:"gone"`
 	// Battery is the charge in percent, -1: not known.
@@ -175,7 +177,7 @@ func (l Lang) stationPower(d *Device, p engine.StationPower, st engine.StationSt
 			d.Tracked, d.Note = false, unknown
 		}
 	case st.Failure == "ambiguous":
-		d.Tracked, d.Note = false, unknown
+		d.Tracked, d.Note, d.Help = false, unknown, l.sameName()
 	case st.State == "on":
 		d.Switch = "off"
 		if !d.Tracked && d.Note == "" {
@@ -192,10 +194,11 @@ func (l Lang) stationPower(d *Device, p engine.StationPower, st engine.StationSt
 	case st.State == "sleeping":
 		d.Tracked, d.Note = true, l.t("正在关闭", "Turning off", "オフにしています", "끄는 중")
 	case st.State == "no-answer" && st.Failure == refused:
-		d.Tracked, d.Note = false, l.noAccess()
+		d.Tracked, d.Note, d.Help = false, l.noAccess(), l.t("请稍后重试", "Try again later", "後で再試行してください", "나중에 다시 시도하세요")
 	case st.State == "no-answer":
 		// It can answer the next press, for example after the user has plugged it in again.
 		d.Tracked, d.Note, d.Switch = false, l.noAnswer(), "both"
+		d.Help = l.t("请检查距离和电源，或重启电脑", "Check the distance and power, or restart the PC", "距離と電源を確認するか、PC を再起動してください", "거리와 전원을 확인하거나 PC를 다시 시작하세요")
 	case p.State == "checking" && st.Time == 0:
 		d.Note = l.t("正在检查", "Checking", "確認中", "확인 중")
 	default:
@@ -204,5 +207,8 @@ func (l Lang) stationPower(d *Device, p engine.StationPower, st engine.StationSt
 	}
 	if !p.Manual || d.Busy {
 		d.Switch = ""
+	}
+	if d.Busy {
+		d.Help = "" // it is being tried again
 	}
 }

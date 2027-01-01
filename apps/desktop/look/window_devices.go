@@ -330,12 +330,14 @@ func (w *Window) one(l deviceText, id string) {
 					}})
 				}
 			}, same)
+			ui.Text(func() string { return whole(w.lang.Peek(), now().Help) }).
+				Style(little, muted, s.Margin(8, 0, 0, 0), s.Balance(true)).Hidden(func() bool { return now().Help == "" })
 		})
 		switch ui.Untrack(now).Kind {
 		case "tracker":
 			w.parts(l, id, now)
 		case "station":
-			w.trouble("stations")
+			ui.Show(func() bool { return now().Help == "" }, func() { w.trouble("stations") })
 		}
 	})
 }
