@@ -10,7 +10,6 @@
     <string name="window_interrupted">Resume keeps your progress. Measure again starts over.</string>
     <string name="window_restore">Restoring positions</string>
     <string name="window_around">Look around. If stations moved, measure again.</string>
-    <string name="window_recall">Look at any base station. If one was moved, measure again.</string>
     <string name="window_recall_none">No base station in view yet. Turn to face a base station.</string>
     <string name="window_recall_seen">Station seen, position unclear. Try another angle or station.</string>
     <string name="window_continue">Resume</string>

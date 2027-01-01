@@ -10,7 +10,6 @@
     <string name="window_interrupted">「再開」\u2060は続きから、「再測定」\u2060は最初から測定します。</string>
     <string name="window_restore">位置を復元中</string>
     <string name="window_around">周囲を見回してくだ\u2060さい。ステーションを動かしたら再測定を。</string>
-    <string name="window_recall">ベースステーションを見てくだ\u2060さい。移動した場合は再測定してくだ\u2060さい。</string>
     <string name="window_recall_none">まだ検出していません。ステーションに顔を向けてくだ\u2060さい。</string>
     <string name="window_recall_seen">検出済み、位置は未確定です。角度かステーションを変えてくだ\u2060さい。</string>
     <string name="window_continue">再開</string>

@@ -221,7 +221,7 @@ internal class RecallSight {
         } else if (repeated && now - seen >= HOLD) {
             // Two separate misses. A whole burst can cover just one unhelpful direction.
             if (seen.isFinite()) {
-                // "Not seen yet" would be wrong now. The general words ask for a station as well.
+                // "Not seen yet" would be wrong now. The general words ask for a look around.
                 verdict = null
             } else {
                 if (verdict != "none") holdNone = now + RecallTrigger.OFTEN

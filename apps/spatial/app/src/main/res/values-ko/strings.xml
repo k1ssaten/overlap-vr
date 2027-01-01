@@ -10,7 +10,6 @@
     <string name="window_interrupted">“계속\u00A0측정”은 이어서, “다시\u00A0측정”은 처음부터 측정합니다.</string>
     <string name="window_restore">위치 복원 중</string>
     <string name="window_around">주위를 둘러보세요. 스테이션을 옮겼다면 다시 측정하세요.</string>
-    <string name="window_recall">베이스\u00A0스테이션을 바라보세요. 옮겼다면 다시 측정하세요.</string>
     <string name="window_recall_none">아직 감지되지 않았습니다. 스테이션을 정면으로 바라보세요.</string>
     <string name="window_recall_seen">감지됐지만 위치는 아직 미확정입니다. 다른 각도나 스테이션을 바라보세요.</string>
     <string name="window_continue">계속 측정</string>

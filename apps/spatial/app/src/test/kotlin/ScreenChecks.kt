@@ -452,7 +452,7 @@ private fun asked(p: WindowPage): String =
         p.main == AGAIN || p.text == S.moved_text || p.text == S.remeasure_text -> "again"
         p.text == S.see_pc -> "pc"
         p.text in setOf(S.window_steps, S.window_stream_only, S.stream_look, S.different) -> "stream"
-        p.text in setOf(S.window_recall, S.window_recall_none, S.window_recall_seen, S.relook, S.glance_text, S.compare_long) -> "look"
+        p.text in setOf(S.window_around, S.window_recall_none, S.window_recall_seen, S.relook, S.glance_text, S.compare_long) -> "look"
         p.text == S.no_stations_text || p.text == S.one_station_text -> "power"
         p.text == S.early_text -> "waist"
         p.title == S.window_check_pc -> "pc"
@@ -791,7 +791,7 @@ private fun window() {
     check(updated.copy(locked = 2).page() == offline.page())
     val known = start.copy(remembered = true)
     for (status in listOf(null, "no_steamvr", "slept", "relook"))
-        page(known.copy(status = status), S.window_restore, S.window_recall, more = AGAIN)
+        page(known.copy(status = status), S.window_restore, S.window_around, more = AGAIN)
     page(known.copy(around = true), S.window_restore, S.window_around, more = AGAIN)
     // What the cameras see changes one text, and nothing else of the page.
     page(known.copy(sight = "none"), S.window_restore, S.window_recall_none, more = AGAIN)
@@ -907,7 +907,7 @@ private fun window() {
         S.wait_stations_more,
         more = AGAIN,
     )
-    page(synced.copy(status = "slept"), S.window_restoring, S.window_recall, more = AGAIN)
+    page(synced.copy(status = "slept"), S.window_restoring, S.window_around, more = AGAIN)
     page(synced.copy(status = "slept", sight = "none"), S.window_restoring, S.window_recall_none, more = AGAIN)
     page(synced.copy(status = "holding"), S.window_hold, S.holding, more = AGAIN)
     page(synced.copy(status = "rough"), S.wrong_headset, S.different)
@@ -915,7 +915,7 @@ private fun window() {
     page(synced.copy(status = "old_driver"), S.check_driver, S.see_pc)
     for (status in listOf("other", "conflict"))
         page(synced.copy(status = status), S.sync_paused, S.see_pc)
-    page(synced.copy(status = "asleep"), S.window_restoring, S.window_recall, more = AGAIN)
+    page(synced.copy(status = "asleep"), S.window_restoring, S.window_around, more = AGAIN)
     check(!asking.settings && !opening.settings && !measuring.settings && synced.settings)
     val tired = blocked.copy(later = true)
     fun offers(status: String) = tired.copy(status = status).let { it.offerPower(it.page()) }
@@ -1590,8 +1590,8 @@ private fun sides() {
         check(high <= 520 - 2 * 76) { "the words of the question touch the corner$language" }
         // The good news stand where the search stood: the same parts, and as many lines.
         fun lines(name: String) = rows(texts.getValue(name), 24.0, 440.0)
-        for (name in listOf("restored_more", "window_around", "window_recall_none", "window_recall_seen"))
-            expect(lines(name) to name, lines("window_recall") to name)
+        for (name in listOf("restored_more", "window_recall_none", "window_recall_seen"))
+            expect(lines(name) to name, lines("window_around") to name)
     }
 }
 

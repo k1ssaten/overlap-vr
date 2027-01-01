@@ -10,7 +10,6 @@
     <string name="window_interrupted">「繼續測量」保留目前進度，「重新測量」從頭開始。</string>
     <string name="window_restore">正在恢復位置</string>
     <string name="window_around">請環顧四周。如果移動過基地台，請重新測量。</string>
-    <string name="window_recall">請看向任一基地台。如果移動過基地台，請重新測量。</string>
     <string name="window_recall_none">頭戴式裝置還沒看到基地台。請正對任一基地台。</string>
     <string name="window_recall_seen">已看到基地台，還不能確定位置。請換個角度，或看向另一個基地台。</string>
     <string name="window_continue">繼續測量</string>

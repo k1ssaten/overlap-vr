@@ -10,7 +10,6 @@
     <string name="window_interrupted">“继续测量”保留当前进度，“重新测量”从头开始。</string>
     <string name="window_restore">正在恢复位置</string>
     <string name="window_around">请环顾四周。如果移动过基站，请重新测量。</string>
-    <string name="window_recall">请看向任意一座基站。如果移动过基站，请重新测量。</string>
     <string name="window_recall_none">头显还没看到基站。请正对任意一座基站。</string>
     <string name="window_recall_seen">已看到基站，还不能确定位置。请换个角度，或看向另一座基站。</string>
     <string name="window_continue">继续测量</string>

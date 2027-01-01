@@ -23,7 +23,6 @@ private val asksAgain =
     setOf(
         R.string.moved_text,
         R.string.remeasure_text,
-        R.string.window_recall,
         R.string.window_around,
         R.string.window_recall_none,
         R.string.window_recall_seen,

@@ -138,9 +138,8 @@ internal data class WindowState(
         get() =
             when {
                 sight == "seen" -> S.window_recall_seen
-                around -> S.window_around
-                sight == "none" -> S.window_recall_none
-                else -> S.window_recall
+                sight == "none" && !around -> S.window_recall_none
+                else -> S.window_around
             }
 
     private val savedLead
