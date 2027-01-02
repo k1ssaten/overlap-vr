@@ -94,8 +94,9 @@ class SweepArchive {
         else unanswered = job
     }
 
-    /** The helper has acquired the camera turn. No new visit can submit another job. */
+    /** The helper has the camera turn now. Before that, a later visit can have replaced the job. */
     fun reviewUnanswered(job: SurveyReview) {
+        if (unanswered !== job) return
         unanswered = null
         job.review { true }
     }

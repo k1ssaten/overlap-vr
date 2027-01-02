@@ -1,9 +1,34 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.PendingSweep
+import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.core.Sightings
 
+private class PlayedReview(override val sight: Sightings) : SurveyReview {
+    var reviews = 0
+
+    override fun current() = true
+
+    override fun surroundings() = error("not used")
+
+    override fun review(refine: ((Sightings) -> Progress?)?, source: Sightings, current: () -> Boolean) =
+        null.also { reviews++ }
+}
+
+/** Another visit can end after the worker has picked a job and before it gets the cameras. */
+private fun reviewsOfTwoVisits() {
+    val archive = AnswerState().archive
+    fun visit() = PlayedReview(Sightings(measuredRoom().known.rig)).also(archive::queueReview)
+    val first = visit()
+    val second = visit()
+    archive.reviewUnanswered(first)
+    check(archive.unanswered === second) { "the review of the later visit is lost" }
+    archive.reviewUnanswered(second)
+    check(archive.unanswered == null && first.reviews == 0 && second.reviews == 1)
+}
+
 internal fun sweepArchiveChecks() {
+    reviewsOfTwoVisits()
     val room = measuredRoom()
     val state = AnswerState()
     val archive = state.archive
