@@ -1,0 +1,12 @@
+{
+  "version": "1.0.0",
+  "previous": "0.13.8",
+  "sha256": "3E360A425AD9AEE5D2C14279DC95D5AEE062DDD35EDEA2AE529644EAA0B96694",
+  "savedDevices": true,
+  "modes": [
+    "hidden-server",
+    "lock-renew-1",
+    "lock-renew-5",
+    "lock-renew-30"
+  ]
+}

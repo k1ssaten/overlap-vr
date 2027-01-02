@@ -1,0 +1,35 @@
+name: Windows installation and update
+on:
+  push:
+    branches: [windows-test]
+# A draft release can be read only with write access. The test never writes.
+permissions:
+  contents: write
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      modes: ${{ steps.read.outputs.modes }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - id: read
+        run: echo "modes=$(jq -c .modes test/plan.json)" >> "$GITHUB_OUTPUT"
+  test:
+    needs: plan
+    name: Windows / ${{ matrix.mode }}
+    runs-on: ${{ startsWith(matrix.mode, 'old') && 'windows-2022' || 'windows-2025' }}
+    timeout-minutes: ${{ startsWith(matrix.mode, 'rights-raw') && 50 || 20 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(needs.plan.outputs.modes) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: Check the packaged app
+        shell: powershell
+        env:
+          SCENARIO: ${{ matrix.mode }}
+          GH_TOKEN: ${{ github.token }}
+        run: .\test\windows.ps1
