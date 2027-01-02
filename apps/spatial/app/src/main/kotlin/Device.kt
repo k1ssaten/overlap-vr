@@ -1,5 +1,6 @@
 package io.github.haor.overlap
 
+import android.content.Context
 import android.os.Build
 import io.github.haor.overlap.core.CameraRest
 import io.github.haor.overlap.core.ImageSize
@@ -27,7 +28,9 @@ internal object Device {
 
     /** The service of the system serves no other session while it builds a network. */
     const val BUILDS_ALONE = true
+}
 
+internal class Processors(private val context: Context) {
     /** Finder 1.7 to 2.3 s, and the precise network 1.3 to 1.7 s, which then runs on the NPU. */
     private val gpu = Processor(Backend.LITE_RT_GPU, build = 3.5, patience = 12.0, interval = .100)
     /** The service compiles at every start: finder 7 to 11 s. In a picture it is the quickest. */
@@ -44,7 +47,7 @@ internal object Device {
         Processor(Backend.LITE_RT_NPU, build = .4, patience = 12.0, interval = .046, files = "_sm8850")
             .takeIf { p ->
                 Build.SOC_MODEL.startsWith("SM8850") &&
-                    Hub.context.assets.list("ml").orEmpty().count { it.endsWith("${p.files}.tflite") } == 2
+                    context.assets.list("ml").orEmpty().count { it.endsWith("${p.files}.tflite") } == 2
             }
     }
 

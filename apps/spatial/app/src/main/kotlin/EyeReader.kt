@@ -98,12 +98,10 @@ internal class EyeReader(
     private val connect: () -> EyeSource,
     private val note: (String) -> Unit,
 ) : AutoCloseable {
-    constructor(
-        context: Context
-    ) : this(
+    constructor(context: Context, note: (String) -> Unit) : this(
         { context.checkSelfPermission(EYE_PERMISSION) == PackageManager.PERMISSION_GRANTED },
         ::PicoEyes,
-        Hub::note,
+        note,
     )
 
     private val clock = EyeClock()

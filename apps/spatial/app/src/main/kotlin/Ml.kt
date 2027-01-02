@@ -29,18 +29,19 @@ typealias Backend = Pipeline.ModelInferenceType
  * itself: its cleaner waits for references that are collected together with their objects. Without
  * [close] each session stays in the service until the app ends.
  */
-class Ml(
+class Ml internal constructor(
     private val context: Context,
+    private val host: VisionHost,
     width: Int,
     height: Int,
     private val cameras: Boolean = true,
     private val active: () -> Boolean,
 ) : AutoCloseable {
-    private val epoch = Hub.epoch
-    internal val exposure = Exposure(epoch, { Hub.epoch }, active, Hub::cameraReady, Hub::poseReady)
+    private val epoch = host.epoch()
+    internal val exposure = Exposure(epoch, host.epoch, active, host.cameraReady, host.poseReady)
 
     fun checkActive() {
-        if (!Wake.active(epoch, active) { Hub.epoch }) throw InterruptedException("session ended")
+        if (!Wake.active(epoch, active, host.epoch)) throw InterruptedException("session ended")
     }
 
     private val owner = Thread.currentThread().name
@@ -68,7 +69,7 @@ class Ml(
             if (cameras) {
                 if (!exposure.allowed()) throw InterruptedException("cannot open cameras")
             } else {
-                if (!Hub.networksMayLoad()) throw InterruptedException("cannot load networks")
+                if (!host.networksMayLoad()) throw InterruptedException("cannot load networks")
                 checkActive()
             }
             session = checkNotNull(service.createSession(info)) { "SpatialML gave no session" }
@@ -186,7 +187,7 @@ class Ml(
         // The owner may have cancelled a picture while the service was still writing it.
         // Only read the completion flag. Never submit or keep a session across sleep.
         fun drain(end: Long) {
-            while (Hub.mayUseCamera() && Hub.epoch == epoch) {
+            while (host.mayUseCamera() && host.epoch() == epoch) {
                 if (complete()) return
                 check(SystemClock.elapsedRealtime() < end) { "still pending at close" }
                 Thread.sleep(4)

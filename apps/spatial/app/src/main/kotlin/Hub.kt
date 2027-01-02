@@ -76,8 +76,21 @@ object Hub {
     val devices
         get() = Link.replies.devices
 
-    val kit by lazy { Kit(context) }
-    val brain by lazy { Brain(context) }
+    internal val visionHost =
+        VisionHost(
+            epoch = { epoch },
+            cameraReady = this::cameraReady,
+            poseReady = this::poseReady,
+            mayUseCamera = this::mayUseCamera,
+            networksMayLoad = this::networksMayLoad,
+            lost = { lost },
+            visible = { visible },
+            wallsMayFind = this::wallsMayFind,
+            note = this::note,
+        )
+    internal val processors by lazy { Processors(context) }
+    val kit by lazy { Kit(context, this::note) }
+    val brain by lazy { Brain(context, visionHost, processors) }
 
     val allowedPCs: List<AllowedPC>
         get() = memory.allowedPCs
@@ -188,3 +201,5 @@ object Hub {
         }
     }
 }
+
+internal fun EyeReader(context: Context) = EyeReader(context, Hub::note)

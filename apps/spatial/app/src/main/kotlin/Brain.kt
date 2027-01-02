@@ -21,7 +21,7 @@ import io.github.haor.overlap.core.Units
 import io.github.haor.overlap.core.WallsFirst
 
 /** The finder and outline networks share the station geometry. */
-class Kit(context: Context) {
+class Kit(context: Context, private val note: (String) -> Unit) {
     private val table =
         Table(context.assets.open("ml/station-shapes.txt").use { it.readBytes().decodeToString() })
     val rig = Rig.design(Device.image)
@@ -36,15 +36,32 @@ class Kit(context: Context) {
 
     /** saved: what an earlier measurement found out about the eyes of this headset. */
     fun sightings(saved: EyeShift?, calibration: SelfCal.Estimate?) =
-        Sightings(rig, saved = saved, calibration = calibration, say = Hub::note)
+        Sightings(rig, saved = saved, calibration = calibration, say = note)
 }
+
+/** Read each answer on the calling thread, including the last check before a picture. */
+internal class VisionHost(
+    val epoch: () -> Long,
+    val cameraReady: () -> Boolean,
+    val poseReady: (Boolean) -> Boolean,
+    val mayUseCamera: () -> Boolean,
+    val networksMayLoad: () -> Boolean,
+    val lost: () -> Boolean,
+    val visible: () -> Boolean,
+    val wallsMayFind: (WallsFirst, Double) -> Boolean,
+    val note: (String) -> Unit,
+)
 
 /**
  * Both networks, on a thread of their own. To load them takes most of the time that a user would
  * wait, so they stay loaded for a while: from the window to the room, and until a second look. They
  * go when the display goes off, because nobody knows what the service does with the cameras then.
  */
-class Brain(private val context: Context) {
+class Brain internal constructor(
+    private val context: Context,
+    private val host: VisionHost,
+    private val processors: Processors,
+) {
     inner class Tools(
         private val ml: Ml,
         private val source: GlobalTensor,
@@ -69,8 +86,8 @@ class Brain(private val context: Context) {
         }
     }
 
-    private val units = networkUnits()
-    private val outlines = networkUnits()
+    private val units = processors.networkUnits(host.note)
+    private val outlines = processors.networkUnits(host.note)
 
     @Volatile private var quick = false
     /** Somebody waits for the networks who has no use for the known walls, such as a measurement. */
@@ -79,12 +96,12 @@ class Brain(private val context: Context) {
 
     // This grace period is for the camera-free session only. A new burst still needs Wake.
     private fun active() =
-        Hub.mayUseCamera() || grace.lasts(bootTime()) && Hub.cameraReady() && !Hub.lost
+        host.mayUseCamera() || grace.lasts(bootTime()) && host.cameraReady() && !host.lost()
 
     private val worker =
-        Networks<Session>(::bootTime, ::active, Hub::networksMayLoad, ::load) {
+        Networks<Session>(::bootTime, ::active, host.networksMayLoad, ::load) {
             Log.w(TAG, "networks", it)
-            Hub.note("networks failed: $it")
+            host.note("networks failed: $it")
         }
 
     fun warm() = worker.warm { it.tools }
@@ -97,7 +114,7 @@ class Brain(private val context: Context) {
     private fun after(walls: WallsFirst, ml: Ml) {
         val since = bootTime()
         try {
-            while (!urgent && Hub.wallsMayFind(walls, since)) {
+            while (!urgent && host.wallsMayFind(walls, since)) {
                 ml.checkActive()
                 held = true
                 Thread.sleep(30)
@@ -136,21 +153,21 @@ class Brain(private val context: Context) {
     /** The user still looks around for a station, and one can come into view at any moment. */
     fun hold() = grace.hold(bootTime())
 
-    private fun order() = units.order(Device.forFinder(Foreground.visible || quick), Device.last)
+    private fun order() = units.order(processors.forFinder(host.visible() || quick), processors.last)
 
     /**
      * How long the first run may take, ms. The guide waits 60 s for all tries together, so each one
      * leaves time for the next. A look during a game has no such limit.
      */
     private fun patience(p: Processor<Backend>) =
-        if (Foreground.visible) (p.patience * 1000).toLong() else 40_000L
+        if (host.visible()) (p.patience * 1000).toLong() else 40_000L
 
     private fun load(use: (Session, () -> Boolean) -> Unit) {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LESS_FAVORABLE * 2)
         val begun = bootTime()
-        val epoch = Hub.epoch
-        val valid = { active() && epoch == Hub.epoch }
-        Ml(context, SIDE, SIDE, cameras = false, active = valid).use { ml ->
+        val epoch = host.epoch()
+        val valid = { active() && epoch == host.epoch() }
+        Ml(context, host, SIDE, SIDE, cameras = false, active = valid).use { ml ->
             use(Session(ml, bootTime() - begun), valid)
         }
     }
@@ -163,7 +180,9 @@ class Brain(private val context: Context) {
         val outline by lazy {
             ml.checkActive()
             val start = bootTime()
-            precise(ml, outlines).also { Hub.note("precise ${it.second} ms: ${ms(bootTime() - start)}") }
+            processors.precise(ml, outlines).also {
+                host.note("precise ${it.second} ms: ${ms(bootTime() - start)}")
+            }
         }
 
         val tools by lazy {
@@ -179,7 +198,7 @@ class Brain(private val context: Context) {
                     f.submit()
                     f.await(patience(p))
                 }
-                Hub.note(
+                host.note(
                     "finder $p ms: session ${ms(opening)}, build ${ms(built - opened)}, warm ${ms(bootTime() - built)}"
                 )
                 made = f to p
@@ -192,21 +211,24 @@ class Brain(private val context: Context) {
                 ml.checkActive()
                 units.refused(p)
                 Log.w(TAG, "finder on $p", e)
-                Hub.note("no finder on $p: $e")
+                host.note("no finder on $p: $e")
             }
             val (finder, processor) = made ?: throw NoUnit("finder")
             val (net, on) = outline
             val seconds = opening + bootTime() - opened
-            Hub.note("networks loaded in %.1f s on $processor and $on".format(seconds))
+            host.note("networks loaded in %.1f s on $processor and $on".format(seconds))
             Tools(ml, source, finder, net, processor)
         }
     }
 }
 
-internal fun networkUnits() = Units(::bootTime, Hub::note, Device::networkPause)
+internal fun Processors.networkUnits(note: (String) -> Unit) = Units(::bootTime, note, ::networkPause)
 
-internal fun precise(ml: Ml, units: Units<Processor<Backend>>): Pair<Net, Processor<Backend>> {
-    for (p in units.order(Device.forOutlines)) try {
+internal fun Processors.precise(
+    ml: Ml,
+    units: Units<Processor<Backend>>,
+): Pair<Net, Processor<Backend>> {
+    for (p in units.order(forOutlines)) try {
         val net = Aligner(ml, p.id, "c3${p.files}")
         val blank = FloatArray(Aligner.INPUT)
         units.warm(p, ml::checkActive) { net.run(blank, blank) }

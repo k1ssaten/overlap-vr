@@ -251,7 +251,8 @@ internal class HeldLook(
 
     private fun open(): Eyes {
         report.allowed(bootTime())
-        val ml = Ml(context, Device.image.width, Device.image.height, active = ::goesOn)
+        val ml =
+            Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = ::goesOn)
         try {
             return Eyes(ml)
         } catch (e: Throwable) {

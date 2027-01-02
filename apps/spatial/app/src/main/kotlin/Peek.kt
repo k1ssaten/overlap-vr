@@ -67,12 +67,12 @@ fun peek(
     var black = 0
     var on = ""
     Cost.begin("keep").use { cost ->
-        val units = networkUnits()
+        val units = Hub.processors.networkUnits(Hub::note)
         val epoch = Hub.epoch
         fun active() = go() && Hub.epoch == epoch
         var tries = 0
         fun look(ml: Ml) {
-            val (plain, processor) = precise(ml, units)
+            val (plain, processor) = Hub.processors.precise(ml, units)
             on = "$processor"
             val net = cost.timed(plain)
             val camera = Pictures(ml)
@@ -159,11 +159,12 @@ fun peek(
         // Here the cameras share the model session. Each replacement must pass the full
         // opening checks and pause. Keep only completed observations from the old session.
         while (true) try {
-            Ml(context, Device.image.width, Device.image.height, active = ::active).use(::look)
+            Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = ::active)
+                .use(::look)
             break
         } catch (e: NoOutput) {
             if (!active()) throw InterruptedException("session ended")
-            if (tries >= MOST || !timeLeft() || units.order(Device.forOutlines).isEmpty()) break
+            if (tries >= MOST || !timeLeft() || units.order(Hub.processors.forOutlines).isEmpty()) break
         }
         if (units.recovering && seen.isEmpty()) throw NoOutput()
     }

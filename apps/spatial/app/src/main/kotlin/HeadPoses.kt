@@ -118,7 +118,11 @@ internal class PoseRetry(private val bind: () -> Unit, private val later: (Long,
 }
 
 /** Reads the head poses from the process that asks the system for them. */
-class HeadPoses(private val context: Context, private val take: (HeadPose) -> Unit) {
+class HeadPoses(
+    private val context: Context,
+    private val take: (HeadPose) -> Unit,
+    private val note: (String) -> Unit,
+) {
     private val main = Handler(Looper.getMainLooper())
     private val retry = PoseRetry(::bind) { ms, work -> main.postDelayed(work, ms) }
     internal val failure
@@ -130,7 +134,7 @@ class HeadPoses(private val context: Context, private val take: (HeadPose) -> Un
     private inner class Connection : ServiceConnection {
         fun failed(reason: String) {
             if (link !== this) return
-            Hub.note(reason)
+            note(reason)
             unbind()
             retry.ended()
         }
@@ -240,13 +244,13 @@ class HeadPoses(private val context: Context, private val take: (HeadPose) -> Un
                                 // one comes without a break: the room is still the same.
                                 if (change == 4L) {
                                     if (!Pause.Comparison(true, shift, turn).still)
-                                        Hub.note(
+                                        note(
                                             "another map without a break, changed %.1f mm %.2f deg"
                                                 .format(shift * 1000, Math.toDegrees(turn))
                                         )
                                 } else if (change != 3L) {
                                     map = Pause.Comparison(change == 2L, shift, turn)
-                                    Hub.note(
+                                    note(
                                         "same map %b, stationary relative to world changed %.1f mm %.2f deg"
                                             .format(
                                                 change == 2L,

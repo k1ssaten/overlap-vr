@@ -75,7 +75,7 @@ val Hub.floor
 internal fun Hub.prepareTracking(): HeadPoses {
     worldSleep = slept() ?: Double.NaN
     name = worldName()
-    return HeadPoses(context, this::take)
+    return HeadPoses(context, this::take, this::note)
 }
 
 fun Hub.stageFloor(world: String, headY: Double, height: Double) {

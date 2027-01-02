@@ -375,7 +375,9 @@ class CameraMeasure(
         while (alive) {
             try {
                 if (!waitToOpen()) return
-                Ml(context, Device.image.width, Device.image.height) { alive && awake() && wanted() }
+                Ml(context, Hub.visionHost, Device.image.width, Device.image.height) {
+                        alive && awake() && wanted()
+                    }
                     .use { ml -> watch(Session(ml)) }
                 // The last calculations still need the networks.
                 while (closing != null && alive && awake()) Thread.sleep(50)
@@ -410,7 +412,7 @@ class CameraMeasure(
                 when {
                     recall != null -> 170L
                     quiet -> 251L
-                    else -> ((runsOn ?: Device.last).interval * 1000).toLong()
+                    else -> ((runsOn ?: Hub.processors.last).interval * 1000).toLong()
                 }
             val wait =
                 exposure.waitForPicture(
@@ -880,7 +882,7 @@ internal fun roomView(
     probe: Places.Probe,
 ): View? {
     if (!wanted() || !Hub.camerasMayOpen()) return probe.stop("blocked")
-    Ml(context, Device.image.width, Device.image.height, active = wanted).use { ml ->
+    Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = wanted).use { ml ->
         val camera = Pictures(ml)
         var pose: Pose? = null
         fun shot(): Shot {
