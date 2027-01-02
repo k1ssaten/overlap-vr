@@ -92,7 +92,7 @@ internal fun Hub.updateRecallStation(): Unit = changeAnswer {
 
 /** One outline alone brought the room back: its turn is not checked before another station is seen. */
 internal val Hub.approximate
-    get() = answerView.approximate
+    get() = synchronized(outgoing) { answerView.approximate }
 
 internal val missing
     get() = answerView.usableFit == null
@@ -269,8 +269,12 @@ internal fun Hub.discardFit(at: Double?, sleep: Boolean, gapAt: Double?) = chang
     answers.worldChanged(at, sleep, carry, waiting, ::bootTime)
 }
 
+/** Waits for a return in progress. Its published view is too old to decide on a new measurement. */
 internal val Hub.relyingOnMap
-    get() = answerView.let { it.byMap || it.pictures?.reliesOnMap(room) == true }
+    get() =
+        synchronized(outgoing) {
+            answerView.let { it.byMap || it.pictures?.reliesOnMap(room) == true }
+        }
 
 internal fun Hub.resumeFit(): Unit = changeAnswer {
     // The closing lens fit may still be running when the comparison arrives.
