@@ -41,67 +41,56 @@ import io.github.haor.overlap.core.way
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A late guide tick can only draw in the world that supplied its positions. */
-internal class RoomDrawing(val world: String) {
-    @Volatile var stage: Move? = null
-    @Volatile var picture: Picture? = null
-
-    fun current(room: String, awake: Boolean) = awake && world == room
-}
-
 /** One visit to the room: the guide, then the check with the hands. */
 class RoomModel
 internal constructor(
-    internal val context: Context,
+    context: Context,
     parent: CoroutineScope,
-    private val reason: Visit.Reason,
-    private val start: VisitStart,
+    reason: Visit.Reason,
+    start: VisitStart,
 ) : AutoCloseable {
-    private val scope =
-        CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext[Job]))
-    /** The Stage that shows the guide now. A visit can go through several. */
-    @Volatile private var stand: Stand? = null
-    @Volatile private var head: Move? = null
-    @Volatile private var drawing = RoomDrawing(Hub.room)
+    private val visit = RoomVisit(context, parent, reason, start)
+    private val card = RoomCard(start)
+    private val room = RoomView()
 
-    internal fun hide() = stand?.hide()
+    internal val context
+        get() = visit.context
 
-    private var caption by mutableStateOf<Say?>(null)
-    var say: Say?
-        get() =
-            if (start.complete) finishedWords(caption, Hub.sweepStorage, Hub.locked) else caption
-        private set(value) {
-            caption = value
-        }
+    val say
+        get() = card.say
 
     /** The measured part of the station that the user looks at. */
-    var part by mutableStateOf(0.0)
-        private set
+    val part
+        get() = card.part
 
-    var progress by mutableStateOf(Count(0, 0))
-        private set
+    val progress
+        get() = card.progress
 
-    private val focus = StationFocus()
+    val removal
+        get() = card.removal
+
+    val lost
+        get() = room.lost
+
+    internal var finishedByUser by visit::finishedByUser
+
+    internal fun hide() = room.stand?.hide()
+
     private var ring = Glimpses(Hub::note)
     private var ringWorld = Hub.room
-    var removal by mutableStateOf<Removal?>(null)
-        private set
 
     @Volatile private var undo: Removal? = null
 
-    fun removeStation(target: StationChoice) = focus.remove(target)
+    fun removeStation(target: StationChoice) = room.focus.remove(target)
 
     fun undoRemoval(item: Removal) {
-        if (item === removal && item.canUndo(bootTime())) undo = item
+        if (item === card.removal && item.canUndo(bootTime())) undo = item
     }
 
     private var announced = reason != Visit.Reason.MEASURE
@@ -116,31 +105,27 @@ internal constructor(
     /** What the user has asked for when the cameras were closed already. */
     private var wanted: Wish? = null
     @Volatile private var stay = false
-    @Volatile internal var finishedByUser = false
 
     fun keepMeasuring() {
         Hub.note("press hs.keep_measuring")
         stay = true
     }
 
-    var lost by mutableStateOf(false)
-        private set
-
     /**
      * Without the picture of the room, for a headset that does not open it. The texts are enough.
      * goOn: the visit began in a room, and what was measured there counts.
      */
     fun alone(goOn: Boolean) {
-        scope.launch(Dispatchers.Default) {
+        visit.scope.launch(Dispatchers.Default) {
             guarded {
-                var known = goOn && start.answered
-                while (scope.isActive && retry == null) {
+                var known = goOn && visit.start.answered
+                while (visit.scope.isActive && retry == null) {
                     if (!(known && measured()) && !measureStations()) {
                         delay(90)
                         continue
                     }
                     known = false
-                    while (scope.isActive && measured()) {
+                    while (visit.scope.isActive && measured()) {
                         doneText()
                         delay(200)
                     }
@@ -151,15 +136,15 @@ internal constructor(
 
     /** The guide with all that it measures. It goes on while the user moves between two Stages. */
     fun begin() {
-        if (reason == Visit.Reason.RECALL) {
-            say = Say.look
-            scope.launch(Dispatchers.Default) {
+        if (visit.reason == Visit.Reason.RECALL) {
+            card.say = Say.look
+            visit.scope.launch(Dispatchers.Default) {
                 try {
                     guarded { recall() }
                 } finally {
                     withContext(Dispatchers.Main.immediate) {
-                        if (scope.isActive) {
-                            val current = stand
+                        if (visit.scope.isActive) {
+                            val current = room.stand
                             if (current != null && current.current() && Hub.awake())
                                 current.finish()
                             else Visit.stopRecall()
@@ -167,7 +152,7 @@ internal constructor(
                     }
                 }
             }
-        } else scope.launch(Dispatchers.Default) { guarded(::lead) }
+        } else visit.scope.launch(Dispatchers.Default) { guarded(::lead) }
     }
 
     /** What belongs to one Stage: the drawing, and the head in the coordinates of this Stage. */
@@ -188,10 +173,10 @@ internal constructor(
 
         @Synchronized
         internal fun gaze(now: Double, inWorld: Move): Gaze? {
-            if (reason != Visit.Reason.MEASURE || !current() || start.paused || !Hub.awake())
+            if (visit.reason != Visit.Reason.MEASURE || !current() || visit.start.paused || !Hub.awake())
                 return null
-            val h = head ?: return null
-            val reader = eyes ?: EyeReader(context).also { eyes = it }
+            val h = room.head ?: return null
+            val reader = eyes ?: EyeReader(visit.context).also { eyes = it }
             val ray = reader.read(now, h) ?: return null
             val size = caption.size
             val placement = caption.placement
@@ -211,13 +196,10 @@ internal constructor(
         private var hmd: HMDTrackingProvider? = null
         @Volatile private var closed = false
 
-        fun current() = !closed && scope.isActive && stand === this
+        fun current() = !closed && visit.scope.isActive && room.stand === this
 
         init {
-            // From now on nothing of the last Stage counts, also if that one is ready only later.
-            stand = this
-            head = null
-            drawing = RoomDrawing(Hub.room)
+            room.enter(this)
         }
 
         private val listener =
@@ -236,7 +218,7 @@ internal constructor(
                         )
                     if (turn.sumOf { it * it } !in .99..1.01) return
                     val h = Play.head(Move(quatMatrix(turn), place))
-                    head = h
+                    room.head = h
                     join.add(
                         bootTime(),
                         h.p,
@@ -248,7 +230,7 @@ internal constructor(
         suspend fun build(content: SpatialViewContent, text: Entity?, tags: List<Entity>) {
             val shapes = withContext(Dispatchers.IO) { Hub.kit.shapes() }
             if (!current()) return
-            val recalling = reason == Visit.Reason.RECALL
+            val recalling = visit.reason == Visit.Reason.RECALL
             val scene = Scene(shapes, caption, recalling).also { scene = it }
             val hmd = HMDTrackingProvider().also { hmd = it }
             hmd.addListener(listener)
@@ -278,16 +260,16 @@ internal constructor(
                         if (previous != 0L && t - previous > 20_000_000) slow++
                         previous = t
                         val drawStart = System.nanoTime()
-                        lost = Hub.lost
-                        val h = head
+                        room.lost = Hub.lost
+                        val h = room.head
                         if (awaitingPose && (h != null || bootTime() >= waitUntil))
                             awaitingPose = false
-                        val frame = drawing
-                        if (start.paused) {
+                        val frame = room.drawing
+                        if (visit.start.paused) {
                             scene.hide()
                             return@withFrameNanos
                         }
-                        val valid = !lost && frame.current(Hub.room, currentRoom())
+                        val valid = !room.lost && frame.current(Hub.room, currentRoom())
                         val shown = if (valid) frame.picture else null
                         try {
                             scene.draw(
@@ -307,7 +289,7 @@ internal constructor(
                                 Hub.note("room window present=$windowInFront seen=${Visit.seen}")
                             }
                         } catch (e: Exception) {
-                            if (reason != Visit.Reason.RECALL || e is CancellationException) throw e
+                            if (visit.reason != Visit.Reason.RECALL || e is CancellationException) throw e
                             Hub.note("fault hs.recall_draw")
                             Hub.note("recall drawing failed: $e")
                             finish()
@@ -332,7 +314,7 @@ internal constructor(
 
         fun finish() {
             if (current() && here.isActive) {
-                finishedByUser = say.let { it?.end == true || it?.enough == true }
+                visit.finishedByUser = card.say.let { it?.end == true || it?.enough == true }
                 leave()
             }
         }
@@ -356,7 +338,7 @@ internal constructor(
             Log.e(TAG, "room", e)
             Hub.note("fault hs.guide")
             Hub.note("the guide ended: $e")
-            say = Say.broken
+            card.say = Say.broken
         }
     }
 
@@ -365,7 +347,7 @@ internal constructor(
     /** Match the tracking world to the Stage. */
     private suspend fun joinRooms(join: Join, on: () -> Boolean) {
         var next = 0.0
-        var frame = drawing
+        var frame = room.drawing
         var told: Join.Result? = null
         var stood: Move? = null
         fun position() = Hub.track.at(Hub.track.last - .013)?.p
@@ -375,7 +357,7 @@ internal constructor(
             val world = Hub.room
             if (frame.world != world) {
                 frame = RoomDrawing(world)
-                drawing = frame
+                room.drawing = frame
                 join.clear()
                 next = 0.0
                 stood = null
@@ -428,8 +410,8 @@ internal constructor(
     }
 
     private suspend fun lead() {
-        if (reason == Visit.Reason.CHECK) check()
-        while (scope.isActive && retry == null) {
+        if (visit.reason == Visit.Reason.CHECK) check()
+        while (visit.scope.isActive && retry == null) {
             if (measureStations()) check() else delay(90)
         }
     }
@@ -449,10 +431,10 @@ internal constructor(
                 Hub.note("the known place did not come back in the room")
                 return
             }
-            val frame = drawing
+            val frame = room.drawing
             if (frame.world != world) return
             val stage = frame.stage
-            val h = head
+            val h = room.head
             if (h != null && stage != null) {
                 aim = ring.next(bootTime(), stage.back() * h, Hub.recallSight?.spotted.orEmpty())
                 val checking = aim.state == Aim.State.CHECKING
@@ -464,7 +446,7 @@ internal constructor(
                         aim = aim.inStage(stage),
                         search = if (checking) Search.NONE else Search.LOOK,
                     )
-                say = if (checking) Say(R.string.hold) else Say.look
+                card.say = if (checking) Say(R.string.hold) else Say.look
             }
             delay(60)
         }
@@ -472,9 +454,9 @@ internal constructor(
         val wait = bootTime() + 5
         var announced = false
         while (
-            drawing.stage == null && Hub.found != null && Hub.room == world && bootTime() < wait
+            room.drawing.stage == null && Hub.found != null && Hub.room == world && bootTime() < wait
         ) {
-            say = Say.back(Hub.approximate)
+            card.say = Say.back(Hub.approximate)
             if (!announced) {
                 announced = true
                 Chime.FOUND.play()
@@ -487,10 +469,10 @@ internal constructor(
         while (Hub.found != null && Hub.room == world) {
             val t = bootTime() - begun
             if (t > Back.END) break
-            val frame = drawing
+            val frame = room.drawing
             if (frame.world != world) return
             val bodies = Hub.knownBodies()
-            val h = head
+            val h = room.head
             val stage = frame.stage
             if (h != null && stage != null && bodies.isNotEmpty()) {
                 val from = aim.at?.let(stage::at)
@@ -521,9 +503,9 @@ internal constructor(
             } else frame.picture = h?.let { Picture(it, emptyList(), back = t) }
             // The surroundings can bring it back before the user has found a station.
             if (!announced && t < if (bodies.size > 1) Back.TOLD else Back.FIRST)
-                say = if (aim.at == null) Say.look else Say(R.string.hold)
+                card.say = if (aim.at == null) Say.look else Say(R.string.hold)
             else {
-                say = Say.back(Hub.approximate)
+                card.say = Say.back(Hub.approximate)
                 if (!announced) {
                     announced = true
                     Chime.FOUND.play()
@@ -536,25 +518,22 @@ internal constructor(
     private fun Target.inStage(m: Move) =
         Target(m * at, part, known, shape, reach?.inStage(m), outline)
 
-    private val currentList
-        get() = Link.session.guide.ifEmpty { Play.layout }
-
     /** Restart after a change of room, list or camera availability. */
     private suspend fun measureStations(): Boolean {
-        if (start.paused) return false
+        if (visit.start.paused) return false
         // A short interruption can bring the answer back before cameras are allowed again.
-        fun known() = (start.answered || reason == Visit.Reason.CHECK) && Hub.relyingOnMap
+        fun known() = (visit.start.answered || visit.reason == Visit.Reason.CHECK) && Hub.relyingOnMap
         if (known()) return true
-        if (start.complete && Hub.waitingForList && !Hub.resumeGuide) return awaitList(Hub.room)
+        if (visit.start.complete && Hub.waitingForList && !Hub.resumeGuide) return awaitList(Hub.room)
         val session = Link.session
         val list = session.measurement ?: Play.layout.takeIf { it.size >= 2 }
         // The networks can load before that. Only the display and the tracking free the cameras.
         if (!Hub.camerasMayOpen()) {
-            drawing.picture = head?.let { Picture(it, emptyList()) }
-            say = cameraWords(Hub.serviceUnavailable, Hub.noCamera, Hub.lost)
+            room.empty()
+            card.say = cameraWords(Hub.serviceUnavailable, Hub.noCamera, Hub.lost)
             return false
         }
-        fun waits() = scope.isActive && !start.paused && !known() && Hub.camerasMayOpen()
+        fun waits() = visit.scope.isActive && !visit.start.paused && !known() && Hub.camerasMayOpen()
         if (!cameraTurns.measure(::waits)) return false
         val world = Hub.room
         var survey: Survey? = null
@@ -566,36 +545,36 @@ internal constructor(
             }
             if (Hub.holdsExact && Hub.found?.room == world)
                 ring.remembered = Hub.knownBodies().map { it.at.p }
-            val previous = Hub.resume(world, start)
+            val previous = Hub.resume(world, visit.start)
             val sight = previous ?: Hub.sightings()
             survey = Survey(world, list, sight, previous != null, session)
             survey.log("begins")
             wanted = null
-            if (!scope.isActive || Hub.room != world || !Hub.camerasMayOpen()) return false
+            if (!visit.scope.isActive || Hub.room != world || !Hub.camerasMayOpen()) return false
             val measurement =
                 newMeasure(
-                    context,
+                    visit.context,
                     Hub.kit,
                     Hub.brain,
                     list,
                     sight,
                     quiet = false,
-                    wanted = { scope.isActive },
+                    wanted = { visit.scope.isActive },
                 )
 
             measurement.use {
                 try {
                     if (!survey.measure(it)) {
-                        restart = scope.isActive && retry == null
+                        restart = visit.scope.isActive && retry == null
                         return false
                     }
                 } finally {
-                    stand?.stopEyes()
+                    room.stand?.stopEyes()
                     ring.pause()
-                    focus.clear()
-                    if (finishedByUser && !start.answered && retry == null && removal == null)
+                    room.focus.clear()
+                    if (visit.finishedByUser && !visit.start.answered && retry == null && card.removal == null)
                         survey.finishByHand(it)
-                    removal = null
+                    card.removal = null
                     survey.open?.invoke()
                 }
             }
@@ -607,7 +586,7 @@ internal constructor(
         } finally {
             try {
                 // A growing list may restart the cameras after an initial pair was saved.
-                Hub.finishCapture(world, survey?.unfinished?.takeIf { !start.complete || restart })
+                Hub.finishCapture(world, survey?.unfinished?.takeIf { !visit.start.complete || restart })
             } finally {
                 cameraTurns.end()
             }
@@ -616,7 +595,7 @@ internal constructor(
         if (survey.list == null) {
             if (!awaitList(world)) return false
             if (Hub.sweepStorage != SweepStorage.PREVIOUS) Hub.note("measurement accepted")
-            start.answered = true
+            visit.start.answered = true
         }
         // Give the picture a moment, with the text of the end. The lines turn white when the PC
         // agrees.
@@ -626,7 +605,7 @@ internal constructor(
             if (Hub.room != world || !measured()) return false
             doneText()
             if (survey.sight.unverified && confirmed())
-                say = say?.copy(more = R.string.camera_refine)
+                card.say = card.say?.copy(more = R.string.camera_refine)
             showAnswer(confirmed(), survey.unlisted)
         }
         return true
@@ -644,7 +623,7 @@ internal constructor(
 
         fun log(event: String) {
             Hub.note(
-                "measurement $event button=${start.action.name.lowercase()} ${session.summary(bootTime())}"
+                "measurement $event button=${visit.start.action.name.lowercase()} ${session.summary(bootTime())}"
             )
         }
 
@@ -653,7 +632,7 @@ internal constructor(
                 when {
                     !Hub.awake() -> "display off"
                     Hub.lost -> "lost"
-                    finishedByUser -> "finished by user"
+                    visit.finishedByUser -> "finished by user"
                     Hub.room != world -> "world changed"
                     else -> end
                 }
@@ -696,20 +675,20 @@ internal constructor(
             private set
 
         suspend fun measure(m: Measure): Boolean {
-            editable = reason == Visit.Reason.MEASURE && m is CameraMeasure
+            editable = visit.reason == Visit.Reason.MEASURE && m is CameraMeasure
             val begun = bootTime()
             var told = begun
             val steady = SteadyCount()
             announced = false
             if (unfinished == null) {
-                part = .0
-                progress = Count(0, list?.size ?: 0, list != null)
-                drawing.picture = null
+                card.part = .0
+                card.progress = Count(0, list?.size ?: 0, list != null)
+                room.drawing.picture = null
             }
             readyAt = begun
-            while (scope.isActive) {
+            while (visit.scope.isActive) {
                 delay(90)
-                val remove = focus.request
+                val remove = room.focus.request
                 if (remove != null) {
                     if (stopped(m) || edit(remove, m)) return false
                     continue
@@ -735,7 +714,7 @@ internal constructor(
                 guide.held = Hub.holdsExact
                 val previous = guide.finish
                 val time = bootTime()
-                val gaze = if (ending == null) stand?.gaze(time, inWorld) else null
+                val gaze = if (ending == null) room.stand?.gaze(time, inWorld) else null
                 val next = ending ?: guide.next(time, inWorld, now, m.excluded(), gaze)
                 unlisted = guide.unlisted(inWorld, now)
                 if (ending == null) guide.glimpses.retried?.let(sight::readmit)
@@ -758,7 +737,7 @@ internal constructor(
                 val closing = list != null && (next.step == Step.DONE || unsure)
                 val final = if (closing) m.complete(if (unsure) null else selected) else null
                 val waits = closing && final == null
-                if (waits && !unsure && !start.complete) {
+                if (waits && !unsure && !visit.start.complete) {
                     // Closing the room during the last lens fit must keep the finished pair.
                     Hub.keep(world, sight, next, m.surroundings() ?: sight.backdrops)
                 }
@@ -785,15 +764,15 @@ internal constructor(
                     val rejected = list
                     if (n >= 2 && rejected != null)
                         Hub.keep(world, sight, cue, m.surroundings() ?: sight.backdrops, rejected)
-                    publishStep {
+                    visit.publishStep {
                         Hub.progress("idle")
                         retry = Retry(world, unfinished)
                         unfinished = null
                     }
                     Hub.note("fault hs.guide.${cue.hint.name.lowercase()}")
                     end = "given up (${cue.hint})"
-                    drawing.picture = head?.let { Picture(it, emptyList()) }
-                    say = stoppedWords(cue, Link.listed)
+                    room.empty()
+                    card.say = stoppedWords(cue, Link.listed)
                     return false
                 }
 
@@ -805,7 +784,7 @@ internal constructor(
                 }
                 Play.follow(cue)
                 val listed = list
-                val parts = publishStep(world) { Hub.progress(cue, listed, p) } ?: return false
+                val parts = visit.publishStep(world) { Hub.progress(cue, listed, p) } ?: return false
                 if (listed != null && p.stations.isNotEmpty()) noteBars(parts, begun)
                 open = { report(m, cue, p, parts) }.takeIf { cue.step != Step.DONE }
                 // An open look in the first place gets a ring, and a ring asks for the look.
@@ -813,9 +792,9 @@ internal constructor(
                 // station is meant, the ring says, see Guide.display.
                 present(if (waits) cue.settled() else cue.optional(inWorld), inWorld, gaze)
                 // The cameras are closed. Do not ask to keep looking.
-                if (waits) say = Say(R.string.checking)
-                part = cue.targets.firstOrNull()?.part ?: .0
-                progress = steady.at(bootTime(), countOf(cue.targets, list?.size))
+                if (waits) card.say = Say(R.string.checking)
+                card.part = cue.targets.firstOrNull()?.part ?: .0
+                card.progress = steady.at(bootTime(), countOf(cue.targets, list?.size))
                 val whole = cue.targets.count { it.outlined && it.part >= 1 }
                 if (whole > 0 && cue.step != Step.DONE && sounded.add(whole)) Chime.MEASURED.play()
                 if (cue.step == Step.DONE || bootTime() - told > 20) {
@@ -831,7 +810,7 @@ internal constructor(
                     val around = m.surroundings() ?: sight.backdrops
                     if (!Hub.answer(world, listed, p, sight, around, bodiesOf(p, cue.targets))) {
                         // Let the running solver apply the new list to these pictures.
-                        if (listed !== currentList) continue
+                        if (listed !== visit.currentList) continue
                         if (answered) {
                             unfinished = null
                             break
@@ -845,8 +824,8 @@ internal constructor(
                         if (whole < listed.size) "finished after pause"
                         else "finished automatically"
                     if (!answered) Hub.note("measurement accepted")
-                    start.answered = true
-                    publishStep(world) { Hub.progress("done", listed) }
+                    visit.start.answered = true
+                    visit.publishStep(world) { Hub.progress("done", listed) }
                     // Once after the first answer, and again after each further station.
                     val news =
                         extraUntil.isNaN() ||
@@ -855,7 +834,7 @@ internal constructor(
                     if (
                         news &&
                             (listed.size == 2 || whole == listed.size) &&
-                            reason == Visit.Reason.MEASURE &&
+                            visit.reason == Visit.Reason.MEASURE &&
                             whole >= 2 &&
                             offerFinish(world, listed.size, m, unlisted)
                     ) {
@@ -869,10 +848,10 @@ internal constructor(
                         lookFor(goal)
                         continue
                     }
-                    if (focus.request != null) continue
+                    if (room.focus.request != null) continue
                     if (bootTime() - offeredAt >= OFFER) end = "finished after pause"
                     // The list can grow while the completion card is up or the cameras close.
-                    if (currentList.size > listed.size) {
+                    if (visit.currentList.size > listed.size) {
                         end = "list grew"
                         unfinished = sight
                         return false
@@ -888,7 +867,7 @@ internal constructor(
          * publish it. At commit, take the surviving views including those five seconds.
          */
         private suspend fun edit(choice: StationChoice, m: Measure): Boolean {
-            focus.clear()
+            room.focus.clear()
             val selected = choice.selected(shown + unlisted) ?: return false
             val at = selected.at.p
             val before = sight
@@ -898,12 +877,12 @@ internal constructor(
             val step = if (left.any { it.part >= 1 }) Step.OTHER else Step.FIND
             val cue = Cue(step, left, Way.AHEAD, null, Hint.NONE)
             val marks = left.filter { it.outlined && it.part >= 1 }
-            val saved = progress
+            val saved = card.progress
             // Without a picture the card would leap to where it waits for the first pose.
             fun show(): Boolean {
-                val frame = drawing
+                val frame = room.drawing
                 val stage = frame.stage ?: return false
-                val h = head ?: return false
+                val h = room.head ?: return false
                 if (frame.world != world) return false
                 frame.picture =
                     Picture(
@@ -916,13 +895,13 @@ internal constructor(
                     )
                 return true
             }
-            if (!show()) drawing.picture = null
+            if (!show()) room.drawing.picture = null
             // Taking down an independent outline does not withdraw a listed answer.
             val restore =
                 if (selected in unlisted) null
                 else {
-                    publishStep(world) {
-                        val restore = Hub.withdrawStation(start, at)
+                    visit.publishStep(world) {
+                        val restore = Hub.withdrawStation(visit.start, at)
                         Hub.progress(
                             cue,
                             null,
@@ -932,26 +911,26 @@ internal constructor(
                     } ?: return true
                 }
             val item = Removal(choice.number, bootTime())
-            removal = item
+            card.removal = item
             Hub.note("aim removed by hand")
             guide = old.without(at, (left + beside).map { it.at.p })
             ring = guide.glimpses
             unfinished = before.without(at, choice.eye)
             open = null
             reading.clear()
-            progress = countOf(left, list?.size)
-            part = .0
-            say =
+            card.progress = countOf(left, list?.size)
+            card.part = .0
+            card.say =
                 Say(if (step == Step.FIND) R.string.find else R.string.other_more, R.string.aim_ring)
-            while (scope.isActive && !stopped(m)) {
+            while (visit.scope.isActive && !stopped(m)) {
                 if (undo === item) {
                     undo = null
-                    if (restore != null) publishStep(world, restore) ?: return true
+                    if (restore != null) visit.publishStep(world, restore) ?: return true
                     guide = old
                     ring = old.glimpses
                     unfinished = before
-                    progress = saved
-                    removal = null
+                    card.progress = saved
+                    card.removal = null
                     Hub.note("aim undone")
                     return false
                 }
@@ -959,7 +938,7 @@ internal constructor(
                 show()
                 delay(50)
             }
-            removal = null
+            card.removal = null
             if (stopped(m)) return true
             sight = before.without(at, choice.eye)
             unfinished = sight
@@ -984,7 +963,7 @@ internal constructor(
         }
 
         private fun lookFor(goal: Int?) {
-            if (goal == null) say = Say.again else reading.clear()
+            if (goal == null) card.say = Say.again else reading.clear()
             extraUntil = bootTime() + if (goal == null) 4.0 else OFFER
         }
 
@@ -999,14 +978,14 @@ internal constructor(
             val saved = guide.finish ?: return
             val listed = list ?: return
             if (
-                listed !== currentList || stopped(m) ||
+                listed !== visit.currentList || stopped(m) ||
                     !saved.progress.trackable || conflicts(saved.progress)
             )
                 return
             val around = m.surroundings() ?: sight.backdrops
             val bodies = bodiesOf(saved.progress, saved.cue.targets)
             if (Hub.answer(world, listed, saved.progress, sight, around, bodies)) {
-                start.answered = true
+                visit.start.answered = true
                 unfinished = null
                 Hub.note("measurement accepted")
             }
@@ -1026,8 +1005,8 @@ internal constructor(
             if (next == null || cue.step == Step.DONE && whole >= enough) return false
             Play.follow(next)
             present(next, inWorld, gaze)
-            part = next.targets.firstOrNull()?.part ?: .0
-            progress = countOf(next.targets, list?.size)
+            card.part = next.targets.firstOrNull()?.part ?: .0
+            card.progress = countOf(next.targets, list?.size)
             return true
         }
 
@@ -1078,8 +1057,8 @@ internal constructor(
                 reading.clear()
                 // To ask for stations now would let the user think that shaking the head
                 // helps.
-                drawing.picture = head?.let { Picture(it, emptyList()) }
-                say = Say.preparing
+                room.empty()
+                card.say = Say.preparing
                 return null
             }
             if (!started) Hub.note("ready after %.1f s".format(bootTime() - begun))
@@ -1097,9 +1076,9 @@ internal constructor(
         }
 
         private fun present(requested: Cue, inWorld: Move, gaze: Gaze?) {
-            val view = drawing
+            val view = room.drawing
             val stage = view.stage
-            val h = head
+            val h = room.head
             shown = requested.targets
             val safe = requested.forDisplay(inWorld)
             if (guide.aim.state == Aim.State.LET_GO) released = bootTime()
@@ -1154,7 +1133,7 @@ internal constructor(
                         aim = ring?.inStage(frame ?: h * inWorld.back()),
                         removable =
                             if (stage != null && editable)
-                                removable(
+                                room.removable(
                                     bootTime(),
                                     inWorld,
                                     stage,
@@ -1176,12 +1155,12 @@ internal constructor(
                 known > found &&
                     first?.outlined == true &&
                     cue.way == Way.AHEAD &&
-                    (stage != null || stand == null)
+                    (stage != null || room.stand == null)
             ) {
                 found = known
                 if (first.part < 1) Chime.FOUND.play()
             }
-            val waiting = acquiring && (first?.outlined != true || stage == null && stand != null)
+            val waiting = acquiring && (first?.outlined != true || stage == null && room.stand != null)
             if (!waiting) aiming = Double.NaN else if (aiming.isNaN()) aiming = bootTime()
             if (guide.advice?.action != advice) {
                 advice = guide.advice?.action
@@ -1190,7 +1169,7 @@ internal constructor(
 
             if (cue.step == Step.MORE) {
                 reading.clear()
-                say = lockedWords(Hub.locked, all = list?.size ?: 0).copy(waits = true)
+                card.say = lockedWords(Hub.locked, all = list?.size ?: 0).copy(waits = true)
             } else {
                 val words =
                     cueWords(
@@ -1208,21 +1187,21 @@ internal constructor(
                     // Keep the reason for discarding the pictures visible with the advice.
                     if (apart(cue) && prompt != null)
                         words.copy(title = R.string.apart, more = words.title)
-                    else if (stand != null && bootTime() - standing > 1.6)
+                    else if (room.stand != null && bootTime() - standing > 1.6)
                         words.copy(more = R.string.move_body)
                     else words
-                say =
+                card.say =
                     reading.caption(
                         bootTime(),
                         next,
                         cue.step,
-                        stand != null,
+                        room.stand != null,
                         guide.checkingDistance,
                         led = searching(cue) == Search.NONE,
-                        ring = ring != null && stand != null,
+                        ring = ring != null && room.stand != null,
                     )
                         .copy(enough = cue.canFinish)
-                        .heard(ring?.state, say)
+                        .heard(ring?.state, card.say)
                 if (Hub.ask != null) reading.clear()
             }
         }
@@ -1231,7 +1210,7 @@ internal constructor(
             val saved = guide.finish?.cue ?: cue
             val n = saved.targets.count { it.known && it.part >= 1 }
             if (!more.started || n > Hub.locked) {
-                say = keptWords(caption)
+                card.say = keptWords(card.caption)
                 // This station is done: its words do not stay for the next one.
                 reading.clear()
                 Hub.keep(world, sight, saved, m.surroundings() ?: sight.backdrops)
@@ -1259,30 +1238,30 @@ internal constructor(
 
     private suspend fun awaitList(world: String): Boolean {
         // The helper can use the saved sightings when the list arrives.
-        publishStep { Hub.progress("idle") }
-        while (scope.isActive && Hub.found == null && Hub.room == world) {
+        visit.publishStep { Hub.progress("idle") }
+        while (visit.scope.isActive && Hub.found == null && Hub.room == world) {
             delay(100)
             if (Hub.placingSweep) {
-                say = Say.look
+                card.say = Say.look
                 continue
             }
             if (Hub.pc != null) {
                 if (Hub.waking && Hub.say == "no_stations") {
-                    say = wakingWords
+                    card.say = wakingWords
                     continue
                 }
-                if (currentList.size == 1) {
-                    say = lockedWords(Hub.locked, R.string.wait_second)
+                if (visit.currentList.size == 1) {
+                    card.say = lockedWords(Hub.locked, R.string.wait_second)
                     continue
                 }
                 val compared = compareWords(Hub.say, Hub.check, Hub.slow, Hub.locked)
                 if (compared != null) {
-                    say = compared
+                    card.say = compared
                     continue
                 }
             }
             val why = waitingFor(if (Hub.pc != null) Hub.say else null, Hub.paired)
-            say =
+            card.say =
                 if (Hub.sweepStorage == SweepStorage.NONE)
                     Say(R.string.locked, why, Hub.locked, end = true)
                 else lockedWords(Hub.locked, why, saved = Hub.saved)
@@ -1294,8 +1273,8 @@ internal constructor(
     private fun showAnswer(aligned: Boolean, unlisted: List<Target>, editable: Boolean = false) {
         val found = Hub.found
         found?.let(::tally)
-        val h = head ?: return
-        val frame = drawing
+        val h = room.head ?: return
+        val frame = room.drawing
         val stage = frame.stage
         frame.picture =
             Picture(
@@ -1308,8 +1287,8 @@ internal constructor(
                     if (editable && stage != null && found?.room == frame.world) {
                         val time = bootTime()
                         val inWorld = stage.back() * h
-                        val gaze = stand?.gaze(time, inWorld)
-                        removable(time, inWorld, stage, found.bodies + unlisted, gaze)
+                        val gaze = room.stand?.gaze(time, inWorld)
+                        room.removable(time, inWorld, stage, found.bodies + unlisted, gaze)
                     } else null,
                 unlisted =
                     if (stage == null || found?.room != frame.world) emptyList()
@@ -1318,17 +1297,11 @@ internal constructor(
             )
     }
 
-    /** The station that the user looks at closely. Its name tells the way back for a wrong one. */
-    private fun removable(now: Double, inWorld: Move, stage: Move, targets: List<Target>, gaze: Gaze?): StationChoice? {
-        val caption = stand?.caption
-        return focus.next(now, inWorld, targets, gaze, caption?.open?.inFrame(stage.back()), caption?.pointed == true)
-    }
-
     /** The points on the card, the ticks at the stations and the title all come from the answer. */
     private fun tally(found: Found) {
-        if (reason == Visit.Reason.MEASURE) {
+        if (visit.reason == Visit.Reason.MEASURE) {
             val done = found.count.done
-            progress = Count(done, maxOf(done, currentList.size), currentList.isNotEmpty())
+            card.progress = Count(done, maxOf(done, visit.currentList.size), visit.currentList.isNotEmpty())
         }
     }
 
@@ -1347,11 +1320,11 @@ internal constructor(
         m: Measure,
         unlisted: List<Target>,
     ): Boolean {
-        if (stand == null) return false
+        if (room.stand == null) return false
         fun current() =
             Hub.room == world &&
                 Hub.found != null &&
-                currentList.size == stations &&
+                visit.currentList.size == stations &&
                 !needsWalk(Hub.say) &&
                 !Hub.lost &&
                 !m.ended &&
@@ -1360,25 +1333,25 @@ internal constructor(
         stay = false
         val until = bootTime() + OFFER
         while (
-            scope.isActive && current() && !stay && focus.request == null && bootTime() < until
+            visit.scope.isActive && current() && !stay && room.focus.request == null && bootTime() < until
         ) {
             // Without a Stage pose the card cannot pin. Stop the cameras.
-            if (head == null && stand?.awaitingPose == false) return false
+            if (room.head == null && room.stand?.awaitingPose == false) return false
             val aligned = confirmed()
             soundWhenAligned(aligned)
             showAnswer(aligned, unlisted, editable = m is CameraMeasure)
-            say = finishWords(aligned, progress)
+            card.say = finishWords(aligned, card.progress)
             delay(60)
         }
-        return stay && focus.request == null
+        return stay && room.focus.request == null
     }
 
     private suspend fun measured(): Boolean {
         if (Hub.found != null) return true
         if (Hub.correcting()) {
-            drawing.picture = head?.let { Picture(it, emptyList()) }
-            say = Say(R.string.look_again)
-            while (scope.isActive && Hub.correcting()) delay(90)
+            room.empty()
+            card.say = Say(R.string.look_again)
+            while (visit.scope.isActive && Hub.correcting()) delay(90)
         }
         return Hub.found != null
     }
@@ -1399,7 +1372,7 @@ internal constructor(
             Hub.say,
             Hub.pc != null,
             Hub.paired,
-            progress,
+            card.progress,
             Hub.check,
             Hub.slow,
             Hub.saved,
@@ -1410,7 +1383,7 @@ internal constructor(
         if (Hub.sweepStorage == SweepStorage.PREVIOUS) Hub.found?.let(::tally)
         val aligned = confirmed()
         soundWhenAligned(aligned)
-        say = result(aligned).done()
+        card.say = result(aligned).done()
     }
 
     // The edge arrow asks for a head turn. Do not show it during a different action.
@@ -1425,18 +1398,18 @@ internal constructor(
     /** The user holds the controllers and sees if SteamVR has them in the same place. */
     private suspend fun check() {
         var lastStations: List<Station>? = null
-        while (scope.isActive) {
+        while (visit.scope.isActive) {
             delay(15)
-            val h = head ?: continue
+            val h = room.head ?: continue
             if (!measured()) return
             val found = Hub.found ?: return
-            val frame = drawing
+            val frame = room.drawing
             if (frame.world != found.room) continue
             val stage = frame.stage
             tally(found)
             val stations = found.stations
             if (stations !== lastStations) {
-                publishStep(found.room) { Hub.progress("check", found.shown) }
+                visit.publishStep(found.room) { Hub.progress("check", found.shown) }
                 lastStations = stations
             }
             val aligned = confirmed()
@@ -1453,24 +1426,17 @@ internal constructor(
                     devices = hands,
                     stage = stage,
                 )
-            say =
+            card.say =
                 result(aligned)
-                    .hands(stand?.marksReady != false, stage != null, hands.size, devices.size)
+                    .hands(room.stand?.marksReady != false, stage != null, hands.size, devices.size)
         }
     }
 
-    // A late tick must not replace idle or put old places into the next world.
-    private inline fun <T> publishStep(world: String? = null, update: () -> T): T? =
-        synchronized(outgoing) {
-            scope.ensureActive()
-            if (world == null || world == Hub.room && currentRoom()) update() else null
-        }
-
     override fun close() {
-        scope.cancel()
-        stand?.stopEyes()
-        drawing.picture = null
-        if (reason == Visit.Reason.RECALL) return
+        visit.scope.cancel()
+        room.stand?.stopEyes()
+        room.drawing.picture = null
+        if (visit.reason == Visit.Reason.RECALL) return
         // Reading the last card must not use up the three minutes to resume.
         val last =
             synchronized(outgoing) {

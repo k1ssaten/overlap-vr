@@ -1,0 +1,26 @@
+package io.github.haor.overlap
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+/** The card of the room and the points on it. The guide and the result write them, Compose shows them. */
+internal class RoomCard(private val start: VisitStart) {
+    /** The words without what only the end of the visit adds to them. */
+    var caption by mutableStateOf<Say?>(null)
+        private set
+
+    var say: Say?
+        get() =
+            if (start.complete) finishedWords(caption, Hub.sweepStorage, Hub.locked) else caption
+        set(value) {
+            caption = value
+        }
+
+    /** The measured part of the station that the user looks at. */
+    var part by mutableStateOf(0.0)
+
+    var progress by mutableStateOf(Count(0, 0))
+
+    var removal by mutableStateOf<Removal?>(null)
+}
