@@ -30,6 +30,9 @@ internal fun answerPublication() {
         answers.capture.leave("home", sight, true) { 2.0 }
         check(Hub.resumeUntil == 182.0 && Hub.resumeGuide)
         answers.capture.discardInterrupted()
+        answers.archive.keepSweep("home", sight, null, null)
+        check(!Hub.waitingForList)
+        answers.archive.lostPlacement()
         val other = CompletableFuture.supplyAsync { answerView }
         check(other.get(5, TimeUnit.SECONDS) === empty)
     }
@@ -37,6 +40,12 @@ internal fun answerPublication() {
     val published = answerView
     withAnswer { fits.keepPlaces(places.toList(), 4.0) }
     check(answerView === published)
-    withAnswer { fits.clear() }
+    fun clearEarly() {
+        withAnswer {
+            fits.clear()
+            return
+        }
+    }
+    clearEarly()
     check(answerView == empty)
 }

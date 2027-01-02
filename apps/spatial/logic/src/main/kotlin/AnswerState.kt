@@ -9,6 +9,7 @@ class AnswerState {
     val fit = FitState()
     val archive = SweepArchive()
     val capture = CaptureState()
+    val search = ReturnSearch()
 
     fun install(
         f: Found,
@@ -18,6 +19,7 @@ class AnswerState {
         measured: Boolean,
         fromRecovery: Boolean = false,
     ) {
+        if (fromRecovery) capture.recovered()
         val samePictures = crops != null && archive.seen?.sight === crops.sight
         fit.install(f, tracker, count, measured, samePictures, fromRecovery)
         archive.installed(crops)
@@ -83,6 +85,7 @@ class AnswerState {
         )
         fit.clear()
         archive.startCapture()
+        resetSearch()
     }
 
     fun finishSweep(world: String, room: String) {
@@ -92,16 +95,20 @@ class AnswerState {
         if (!fit.finishSweep(last.sight.spotted)) archive.reviewed(last, offline.sight, offline)
     }
 
-    fun clear(retry: Seen?, clock: () -> Double) {
-        fit.clear(retry?.offline?.let { Measurement(it.count, clock()) } ?: Measurement())
-        archive.cleared(retry)
+    private fun resetSearch() {
         capture.discardInterrupted()
+        search.end()
+        search.restartLooks()
+    }
+
+    fun clear(retry: Seen?, clock: () -> Double) {
+        fit.clear(archive.withdrawn(retry, clock) ?: Measurement())
+        resetSearch()
     }
 
     fun worldChanged(at: Double?, sleep: Boolean, carry: Boolean, retry: Seen?, clock: () -> Double) {
-        fit.worldChanged(at, sleep, carry, retry?.offline?.let { Measurement(it.count, clock()) })
-        archive.cleared(retry)
-        capture.discardInterrupted()
+        fit.worldChanged(at, sleep, carry, archive.withdrawn(retry, clock))
+        resetSearch()
     }
 
     /** Null also covers a write still in flight and a failed first measurement. */
@@ -110,6 +117,50 @@ class AnswerState {
         val old = closed.restore(world, clock())
         if (old == null) archive.noSavedRoom()
         return old
+    }
+
+    fun restoreAfterSleep(saved: Measurement, tracking: Kept<Found>) {
+        fit.restoreAfterSleep(saved, tracking)
+        search.end()
+    }
+
+    fun withdrawProvisional(clock: () -> Double): Boolean {
+        val saved = archive.seen ?: return false
+        val old = fit.measurement
+        if (saved.until.isFinite() || old.fit == null) return false
+        clear(saved.freshRetry(tried = null), clock)
+        fit.awaitRefit(old, clock())
+        return true
+    }
+
+    /** Withdraw a conflicting fit before the link publishes the replacement list. */
+    fun reconcile(
+        world: String,
+        list: List<Station>,
+        different: Boolean,
+        clock: () -> Double,
+        onConflict: () -> Unit,
+    ): Boolean {
+        val stale = archive.survey?.matches(list) == false
+        if (stale) search.end()
+        val old = fit.measurement
+        val known = old.fit
+        if (known != null && (stale && fit.recovered || !known.fits(list))) {
+            onConflict()
+            val retry = archive.seen?.takeIf { it.reusable(world, clock(), known, list) }
+            clear(retry, clock)
+            if (retry != null) fit.awaitRefit(old)
+            return true
+        }
+        if (different) search.restartLooks()
+        return false
+    }
+
+    fun requestLook(clock: () -> Double) {
+        search.request(clock)
+        archive.seen?.request()
+        search.restartLooks()
+        fit.tracker?.keep?.takeUnless { it.lost }?.ask(clock())
     }
 
     fun restore(old: PreviousMeasurement, clock: () -> Double) {

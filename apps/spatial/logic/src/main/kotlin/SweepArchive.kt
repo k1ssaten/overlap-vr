@@ -166,7 +166,10 @@ class SweepArchive {
         seen = null
     }
 
-    internal fun cleared(retry: Seen?) {
+    /** Only a saved sweep supplies a count while another placement is pending. */
+    internal fun withdrawn(retry: Seen?, clock: () -> Double): Measurement? {
+        val waiting = retry?.offline?.let { Measurement(it.count, clock()) }
         seen = retry
+        return waiting
     }
 }

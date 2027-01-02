@@ -62,7 +62,11 @@ internal fun captureStateChecks() {
     check(!capture.written(key, true) && capture.replacing)
     check(state.undoRemoval(result, null, pictures, room) { mounts })
     check(state.view().usableFit === room.fit)
-    state.clear(null) { 15.0 }
+    val changed = listOf(mounts[0], Station("s1", 1, mounts[1].at))
+    var withdrawals = 0
+    check(state.reconcile("home", changed, true, { 15.0 }) { withdrawals++ })
+    check(withdrawals == 1 && state.view().usableFit == null && state.view().measurement.count == 2)
+    check(state.archive.seen === pictures && pictures.retry(StationSession(changed), "home"))
     check(!state.undoRemoval(result, null, pictures, room) { mounts.reversed() })
     check(state.view().usableFit == null)
 

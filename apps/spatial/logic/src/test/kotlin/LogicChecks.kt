@@ -26,6 +26,7 @@ fun main() {
     fitStateChecks()
     sweepArchiveChecks()
     captureStateChecks()
+    returnSearchChecks()
     installTimeouts()
     placement()
     finishBar()

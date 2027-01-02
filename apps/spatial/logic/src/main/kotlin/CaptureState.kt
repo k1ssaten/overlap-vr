@@ -18,7 +18,6 @@ class CaptureState {
 
     internal fun begin(saved: PreviousMeasurement) {
         previous = saved
-        left = null
     }
 
     /** A queued write for the withdrawn result must not commit the next measurement. */
