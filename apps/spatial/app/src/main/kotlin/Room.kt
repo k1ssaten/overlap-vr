@@ -97,7 +97,7 @@ private fun Room(door: Int, activity: RoomDoor, arrival: RoomDoor.Arrival) {
             return@leave
         Visit.leave(arrival.id) { navigator.closeStage() }
     }
-    val stand = remember { model.Stand(scope, leave) }
+    val stand = remember { model.stand(scope, leave) }
     BackHandler {
         Hub.note("press hs.room_back")
         stand.finish()
