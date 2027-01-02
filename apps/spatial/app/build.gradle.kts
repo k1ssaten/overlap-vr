@@ -87,7 +87,6 @@ dependencies {
     implementation("com.pico.spatial.ui:foundation:$pico")
     implementation("com.pico.spatial.ui:design:$pico")
     implementation("com.pico.spatial.tracking:tracking:$pico")
-    implementation("com.pico.spatial.sense:sense:$pico")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3:1.4.0")
 }

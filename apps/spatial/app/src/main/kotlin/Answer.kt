@@ -821,7 +821,6 @@ private fun Hub.finishVisit(s: Seen, job: ClosedSurvey) {
                 return
             Link.changed()
             install(fit, tracker, held.copy(sight = result.sight), locked, Tell.CORRECTION)
-            AnchorLog.corrected(original, fit)
             note(
                 "camera-free correction: ${known.shape.name}, hand SD %.1f mm"
                     .format(1e3 * known.handSD)
@@ -1644,7 +1643,6 @@ fun Hub.answer(
             )
             saveOffline(record)
         } else install(f, k, crops, f.bodies.size, Tell.MEASURED)
-        if (!provisional && !incomplete && p.steady && f.bodies.size >= 2) AnchorLog.measured(f)
     }
     if (!sight.unverified && sight.calibration == null) p.eyes?.let { memory.eyes = it }
     return true
@@ -2172,8 +2170,6 @@ private fun Hub.conclude(
             revisit = null
             old.unmoved(bootTime(), result.best.stations.first())
             sinceFit.watched()
-            if (result.ways.size == 1)
-                AnchorLog.recalled(task.survey.fit, world, result.best.by)
             asked.saw(result.best.stations.size)
             asked.ends(AskedLook.End.DONE)
             Link.changed()
@@ -2217,8 +2213,6 @@ private fun Hub.conclude(
     log?.back(bootTime(), result)
     note("recovery accepted")
     if (result.paired) floorAgain(task.survey.floor + result.best.by.p[1])
-    if (result.paired && result.ways.size == 1)
-        AnchorLog.recalled(task.survey.fit, f.room, result.best.by)
     asked.saw(result.best.stations.size)
     if (result.paired) asked.ends(AskedLook.End.DONE)
     Link.changed()

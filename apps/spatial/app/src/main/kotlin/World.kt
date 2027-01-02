@@ -58,9 +58,6 @@ private var reportedDisplay = Double.NEGATIVE_INFINITY
 private var notedLocal: Move? = null
 private var readerLocal: Move? = null
 
-internal fun anchorHead(world: String): HeadPose? =
-    synchronized(outgoing) { last?.takeIf { world == Hub.room && alive && currentRoom() } }
-
 @Volatile private var name = ""
 val Hub.room
     get() = name
@@ -254,5 +251,4 @@ private fun Hub.rename(reason: String, sample: Double?) {
     ground = Double.NaN
     name = now
     Link.changed()
-    AnchorLog.world(now)
 }

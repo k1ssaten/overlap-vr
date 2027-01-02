@@ -124,7 +124,6 @@ object Hub {
         if (starting) {
             idleSince = awakeTime()
             world()
-            AnchorLog.world(room)
         }
         // The emulator supplies its own poses and has no native tracking library.
         if (BuildConfig.FLAVOR != "emulator") poses.start()
@@ -147,7 +146,6 @@ object Hub {
         synchronized(outgoing) { updateRecallStation() }
         worker = null
         poses.stop()
-        AnchorLog.stop()
         host.stop()
         multicast?.release()
     }

@@ -27,7 +27,6 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="pico.spatial.use_experimental_api" android:value="1" />
         <uses-native-library android:name="libtrackingclient.pxr.so" android:required="false" />
-        <uses-native-library android:name="libmr_alg_client.pxr.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"
@@ -82,9 +81,5 @@
             android:name=".PoseService"
             android:exported="false"
             android:process=":pose" />
-        <service
-            android:name=".AnchorService"
-            android:exported="false"
-            android:process=":anchors" />
     </application>
 </manifest>

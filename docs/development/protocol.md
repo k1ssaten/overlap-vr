@@ -320,12 +320,14 @@ request at a time on this connection. Each request permits one of these response
 - `wait: true` during a measurement. Resume with the next chunk when the measurement ends.
 - `done: true` ends the transfer. Set `partial: true` if a file was skipped.
 
-Use only `log.txt`, `log.txt.old`, `crash-<process>.txt`, `exit-<process>.txt` (main, pose, anchors),
+Use only `log.txt`, `log.txt.old`, `crash-<process>.txt`, `exit-<process>.txt` (main, pose),
 and `numbers/measure-<time>.txt` or `numbers/late-<time>.txt` (13 decimal digits, Unix milliseconds,
 10 files of each kind). No duplicates. Limit each response to 16 KiB, each file to 2 MiB after
 decompression and all files to 46 MiB. Allow at most 4096 responses in 120 seconds and 10 seconds
 per response. Queue a chunk only when the normal queue is empty. Wait at least 10 ms after the next
 request. On interruption, keep only complete, checked files. Do not resume on a new connection.
+Older headsets can also send crash and exit files for the former `anchors` process. Readers still
+accept these files so that the transfer can continue to the measurements.
 
 ### Look
 

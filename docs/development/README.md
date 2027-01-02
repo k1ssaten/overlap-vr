@@ -138,7 +138,7 @@ and a different signature. It cannot update an official installation. The defaul
 build omits the headset updater and the permission to install packages.
 
 The `emulator` flavor uses simulated measurements.
-To rebuild `libheadpose.so`, `libhandles.so` and `libanchors.so`, set `ANDROID_NDK` to the NDK r29 folder.
+To rebuild `libheadpose.so` and `libhandles.so`, set `ANDROID_NDK` to the NDK r29 folder.
 Run `apps/spatial/native/build.sh` from the repository root.
 
 A build from this checkout compiles the networks on the headset at each start. Official packages contain

@@ -496,7 +496,6 @@ internal constructor(
             val now = join.held(Hub.track, bootTime()).takeIf { world == Hub.room }
             if (!on()) return
             frame.stage = now
-            AnchorLog.stage(world, now, join.latest)
             if (!due || now == null) continue
             position()?.let { h ->
                 val height = now.at(h)[1]

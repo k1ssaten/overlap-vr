@@ -18,9 +18,10 @@ import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.haor.overlap.core.AnchorReading
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.Pause
+import io.github.haor.overlap.core.quatMatrix
+import io.github.haor.overlap.core.vec
 import java.io.DataInputStream
 import java.io.IOException
 import java.nio.ByteBuffer
@@ -52,16 +53,20 @@ class HeadPose(
     val local: Move? = null,
     val map: Pause.Comparison? = null,
     val firstInStream: Boolean = false,
-    val frame: AnchorReading? = null,
+    val frame: MapSample? = null,
 )
 
 /** The optional stationary frame travels with the pose at which the system was asked for it. */
-internal fun ByteBuffer.mapSample(): AnchorReading {
+class MapSample(val start: Double, val end: Double, val stationary: Move)
+
+internal fun ByteBuffer.mapSample(): MapSample {
     val start = long * 1e-9
     val end = long * 1e-9
     val p = DoubleArray(3) { float.toDouble() }
     val q = DoubleArray(4) { float.toDouble() }
-    return AnchorReading(start, end, null, null, AnchorReading.trackingPose(p, q), null)
+    // The tracking basis is (-y, x, z). The native quaternion is wxyz.
+    val rotation = quatMatrix(doubleArrayOf(-q[2], q[1], q[3], q[0]))
+    return MapSample(start, end, Move(rotation, vec(-p[1], p[0], p[2])))
 }
 
 internal enum class PoseFailure {
@@ -213,7 +218,7 @@ class HeadPoses(private val context: Context, private val take: (HeadPose) -> Un
                         val p = DoubleArray(3) { b.getDouble() }
                         val q = DoubleArray(4) { b.getDouble() }
                         var map: Pause.Comparison? = null
-                        var frame: AnchorReading? = null
+                        var frame: MapSample? = null
                         when (val change = b.getLong()) {
                             -1L -> local = null
                             1L -> {

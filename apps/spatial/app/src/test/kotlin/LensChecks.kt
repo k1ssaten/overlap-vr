@@ -1,8 +1,6 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.Accuracy
-import io.github.haor.overlap.core.AnchorBaseline
-import io.github.haor.overlap.core.AnchorTrial
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.Housing
 import io.github.haor.overlap.core.Known
@@ -15,11 +13,11 @@ import io.github.haor.overlap.core.Shape
 import io.github.haor.overlap.core.Sightings
 import io.github.haor.overlap.core.Step
 import io.github.haor.overlap.core.Stored
+import io.github.haor.overlap.core.rot
 import io.github.haor.overlap.core.vec
-import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.UUID
+import kotlin.math.abs
 
 /** Run without a device. The original survey and the trial use different optics and bodies. */
 fun main() {
@@ -42,13 +40,14 @@ fun main() {
     val row = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
     row.position(16)
     row.putLong(4_000_000_000L).putLong(4_005_000_000L)
-    for (v in floatArrayOf(1f, -2f, 3f, 1f, 0f, 0f, 0f)) row.putFloat(v)
+    for (v in floatArrayOf(1f, -2f, 3f, .8f, .6f, 0f, 0f)) row.putFloat(v)
     row.position(16)
     val sample = row.mapSample()
-    val frame = checkNotNull(sample.stationary)
+    check(sample.start == 4.0 && abs(sample.end - 4.005) < 1e-9)
+    val frame = sample.stationary
     check(frame.p.contentEquals(vec(2.0, 1.0, 3.0)))
-    check(sample.fresh(3.0, 4.0, 4.01) && !sample.fresh(4.001, 4.0, 4.01))
-    check(!sample.fresh(3.0, 4.0, 4.5))
+    val expectedRotation = rot(.0, 2 * kotlin.math.atan2(.6, .8), .0)
+    check(frame.r.indices.all { abs(frame.r[it] - expectedRotation[it]) < 1e-6 })
     val initial = Survey(first, old, -.2, 1.6, List(2) { emptyList() }, frame)
     val rig = Rig(base.n.copyOf().also { it[2] += 1.0 }, 1.0)
     val bodies = layout.map { Move(it.at.r, it.at.p.copyOf().also { p -> p[1] += .015 }) }
@@ -145,43 +144,5 @@ fun main() {
         check(restored.readHousing(damaged::get) === restored)
     }
 
-    val id = UUID.randomUUID()
-    val original =
-        AnchorBaseline(
-            "home",
-            layout.map { AnchorBaseline.Station(it.id, it.kind, it.at, it.at) },
-            false,
-            "2.old",
-            id,
-            AnchorTrial(Move.NONE, Move.NONE),
-            4567L,
-        )
-    check(original.corrected(original(), first, final.fit) == null)
-    val corrected = checkNotNull(original.corrected(first, first, final.fit))
-    check(
-        corrected.id == id &&
-            corrected.shape == "2.new" &&
-            bodies.indices.all { corrected.stations[it].at.p.contentEquals(bodies[it].p) }
-    )
-    val disk = File.createTempFile("baseline", ".bin")
-    try {
-        corrected.save(disk) { error(it) }
-        val reloaded = checkNotNull(AnchorBaseline.load(disk) { error(it) })
-        check(reloaded.id == id && reloaded.stations.map { it.at.p[1] } == bodies.map { it.p[1] })
-        val actual = disk.readBytes()
-        AnchorBaseline(
-                "home",
-                corrected.stations,
-                false,
-                "2.new",
-                id,
-                AnchorTrial(Move.NONE, Move.NONE),
-                4567L,
-            )
-            .save(disk) { error(it) }
-        check(disk.readBytes().contentEquals(actual))
-    } finally {
-        disk.delete()
-    }
-    println("Closed survey and anchor checks passed")
+    println("Closed survey checks passed")
 }

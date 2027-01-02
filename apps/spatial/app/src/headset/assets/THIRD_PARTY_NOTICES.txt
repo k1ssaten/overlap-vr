@@ -112,7 +112,6 @@ com.pico.spatial.core:core:6.3.4
 com.pico.spatial.foundation:foundation:6.3.4
 com.pico.spatial.ml:readback:6.3.4
 com.pico.spatial.ml:securemr:6.3.4
-com.pico.spatial.sense:sense:6.3.4
 com.pico.spatial.tracking:tracking:6.3.4
 com.pico.spatial.ui.foundation:foundation-android:2.2.3
 com.pico.spatial.ui:design:6.3.4

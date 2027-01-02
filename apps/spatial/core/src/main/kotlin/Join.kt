@@ -101,9 +101,6 @@ class Join {
             }
         }
 
-    val latest
-        get() = synchronized(seen) { seen.lastOrNull()?.t ?: .0 }
-
     fun clear() {
         synchronized(seen) {
             seen.clear()

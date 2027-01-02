@@ -90,16 +90,12 @@ exclude the APK and the download cache.
   send the crops to the PC or include them in feedback. It deletes this file after it saves the matched
   room or replaces it when it saves a new complete sweep. If you exit before the new sweep is
   complete, the previous measurement stays on the headset. A system change can make the file unusable.
-- **Spatial anchor.** After a measurement, the app can ask PICO to store one spatial anchor.
-  The app keeps its ID in private storage and requests removal before it creates a replacement.
-  After wake-up, the app checks the anchor for up to three minutes. It logs the result, timing,
-  map match and differences in position and angle. It does not use the anchor to move devices.
 - **Measurements.** The headset keeps up to 10 measurements (`measure-*.txt`) and 10 final corrections
   after the cameras close (`late-*.txt`) in external storage under `files/numbers`.
   They can contain app and system versions, head motion, times, base station outlines and image coordinates.
   They also include lens parameters, relative station positions and the calculated result.
 - **Headset logs.** The app saves `log.txt` and one previous log in `files/logs` (about 1 MB each).
-  The main app, head tracking and spatial anchor processes can each save an exception stack.
+  The main app and the head tracking process can each save an exception stack.
   Each can also save a system trace for a native crash or an app that does not respond. You can copy these files over USB.
 - **PC.** The app uses `%LOCALAPPDATA%\Overlap VR`. The file `state.json` contains the PC ID, settings,
   headset names and addresses, the name of the last headset driver, pairing data, room IDs and tracking history. For each headset, it can store
@@ -171,7 +167,6 @@ If you attach it to an issue on GitHub, everybody can download it. Delete the lo
    offsets, the logs and the current driver alignment. To delete the list too, reset the PC app as described below.
 
 To remove the app's headset records, clear the app data for Overlap VR in the headset system settings.
-This deletes the stored anchor ID. Removal of the anchor from PICO storage is not confirmed by this step.
 
 To reset the PC app, exit SteamVR. Exit Overlap from the system tray.
 In the folder above, delete `state.json`. This clears the settings, the pairings and the list of base stations.

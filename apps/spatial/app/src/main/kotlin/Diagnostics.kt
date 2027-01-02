@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.ScheduledThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
-internal val processNames = listOf("main", "pose", "anchors")
+internal val processNames = listOf("main", "pose")
 
 /** Only the main process publishes notes. Each process owns a separate exception file. */
 internal object Diagnostics {

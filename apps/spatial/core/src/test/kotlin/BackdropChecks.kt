@@ -11,6 +11,17 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 
+/** Median over six typical hand positions, in the head frame at the time of the reference. */
+private fun handErrorMM(guess: Move, truth: Move, head: Move): Double {
+    val error = guess * truth.back()
+    val distances =
+        DoubleArray(6) { i ->
+            val hand = head.at(vec(if (i < 3) -.3 else .3, -.25, -.3 - .2 * (i % 3)))
+            norm(sub(error.at(hand), hand))
+        }
+    return 1000 * median(distances)
+}
+
 private enum class Wall {
     BOX,
     SHELVES,
@@ -346,12 +357,12 @@ internal fun surroundings() {
                 finder.read(photo, room.cutter(wrong, photo)),
             )
         )
-    val before = handError(Move.NONE, wrong, Move(photo.r, eye))
-    val after = handError(result.best.by, wrong, Move(photo.r, eye))
+    val before = handErrorMM(Move.NONE, wrong, Move(photo.r, eye))
+    val after = handErrorMM(result.best.by, wrong, Move(photo.r, eye))
     check(result.exact && result.best.stations == listOf(0))
     check(!live.preferMap(known, result, photo.t, eye))
-    check(before.mm > 300 && after.mm < 15) { "hand: ${before.mm} -> ${after.mm}" }
-    println("Single station after false map: ${before.mm} -> ${after.mm} mm at ${photo.t - 30} s")
+    check(before > 300 && after < 15) { "hand: $before -> $after" }
+    println("Single station after false map: $before -> $after mm at ${photo.t - 30} s")
     val jump = Move(rot(.0, 2.85, .0), vec(1.4, -.5, .9))
 
     fun look(search: Recall, k: Int, t: Double, r: PaintedRoom = room, pushed: Double = .0): Recall.Result? {
