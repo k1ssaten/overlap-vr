@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="com.picovr.permission.EYE_TRACKING" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <queries>
+        <package android:name="com.bytedance.pico.openmr" />
+        <package android:name="com.bytedance.pico.openmr.spatial" />
+    </queries>
+
+    <application>
+        <uses-native-library android:name="libtrackingclient.pxr.so" android:required="false" />
+        <!-- The system's tracking library has no published contract, so it gets a process of its own. -->
+        <service
+            android:name="io.github.haor.overlap.PoseService"
+            android:exported="false"
+            android:process=":pose" />
+    </application>
+</manifest>

@@ -45,7 +45,7 @@ private fun poseTime(ns: Long): Double {
     throw IOException(reason)
 }
 
-internal fun ByteBuffer.mapSample(): MapSample {
+fun ByteBuffer.mapSample(): MapSample {
     val start = long * 1e-9
     val end = long * 1e-9
     val p = DoubleArray(3) { float.toDouble() }
@@ -56,7 +56,7 @@ internal fun ByteBuffer.mapSample(): MapSample {
 }
 
 /** Main thread. Only a pose proves the new reader works. A binding alone proves nothing. */
-internal class PoseRetry(private val bind: () -> Unit, private val later: (Long, Runnable) -> Unit) {
+class PoseRetry(private val bind: () -> Unit, private val later: (Long, Runnable) -> Unit) {
     private var needed = false
     private var pending: Runnable? = null
     private var pause = 1000L
@@ -99,7 +99,7 @@ internal class PoseRetry(private val bind: () -> Unit, private val later: (Long,
 }
 
 /** Reads the head poses from the process that asks the system for them. */
-internal class HeadPoses(
+class HeadPoses(
     private val context: Context,
     private val take: (HeadPose) -> Unit,
     private val note: (String) -> Unit,

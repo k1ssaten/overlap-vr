@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-permission android:name="android.permission.CAMERA" />
-    <uses-permission android:name="com.picovr.permission.EYE_TRACKING" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -11,11 +9,6 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-    <queries>
-        <package android:name="com.bytedance.pico.openmr" />
-        <package android:name="com.bytedance.pico.openmr.spatial" />
-    </queries>
 
     <application
         android:name=".App"
@@ -26,7 +19,6 @@
         android:localeConfig="@xml/languages"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <meta-data android:name="pico.spatial.use_experimental_api" android:value="1" />
-        <uses-native-library android:name="libtrackingclient.pxr.so" android:required="false" />
 
         <activity
             android:name=".MainActivity"
@@ -76,10 +68,5 @@
             android:name=".Runner"
             android:exported="false"
             android:foregroundServiceType="connectedDevice|camera" />
-        <!-- The system's tracking library has no published contract, so it gets a process of its own. -->
-        <service
-            android:name=".PoseService"
-            android:exported="false"
-            android:process=":pose" />
     </application>
 </manifest>

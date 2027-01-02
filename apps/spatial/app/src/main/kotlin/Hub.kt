@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
 import android.os.SystemClock
+import io.github.haor.overlap.core.Openings
 import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.Foreground.visible
 import kotlinx.coroutines.Dispatchers
@@ -73,8 +74,11 @@ object Hub {
     val devices
         get() = Link.replies.devices
 
+    internal val openings = Openings()
     private val visionHost =
         VisionHost(
+            bootTime = ::bootTime,
+            openings = openings,
             epoch = { epoch },
             cameraReady = this::cameraReady,
             poseReady = this::poseReady,
@@ -86,7 +90,7 @@ object Hub {
             note = this::note,
         )
     val kit by lazy { Kit(context, this::note) }
-    val brain by lazy { Brain(context, visionHost, Processors(context)) }
+    val brain by lazy { Brain(context, visionHost) }
 
     val allowedPCs: List<AllowedPC>
         get() = memory.allowedPCs
@@ -198,4 +202,4 @@ object Hub {
     }
 }
 
-internal fun EyeReader(context: Context) = EyeReader(context, Hub::note)
+internal fun Hub.eyes(context: Context): GazeSource = EyeReader(context, this::note)

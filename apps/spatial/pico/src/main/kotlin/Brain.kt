@@ -44,11 +44,12 @@ class Kit(context: Context, private val note: (String) -> Unit) {
  * wait, so they stay loaded for a while: from the window to the room, and until a second look. They
  * go when the display goes off, because nobody knows what the service does with the cameras then.
  */
-class Brain internal constructor(
+class Brain(
     private val context: Context,
     private val host: VisionHost,
-    private val processors: Processors,
 ) : Vision {
+    private val processors = Processors(context)
+    private val bootTime = host.bootTime
     override val image = Device.image
     override val initialInterval = processors.last.interval
 
@@ -66,7 +67,7 @@ class Brain internal constructor(
 
     override fun inspection(): Vision.Inspection =
         object : Vision.Inspection {
-            private val units = processors.networkUnits(host.note)
+            private val units = processors.networkUnits(host)
 
             override val recovering
                 get() = units.recovering
@@ -106,8 +107,8 @@ class Brain internal constructor(
         }
     }
 
-    private val units = processors.networkUnits(host.note)
-    private val outlines = processors.networkUnits(host.note)
+    private val units = processors.networkUnits(host)
+    private val outlines = processors.networkUnits(host)
 
     @Volatile private var quick = false
     /** Somebody waits for the networks who has no use for the known walls, such as a measurement. */
@@ -119,7 +120,7 @@ class Brain internal constructor(
         host.mayUseCamera() || grace.lasts(bootTime()) && host.cameraReady() && !host.lost()
 
     private val worker =
-        Networks<Session>(::bootTime, ::active, host.networksMayLoad, ::load) {
+        Networks<Session>(bootTime, ::active, host.networksMayLoad, ::load) {
             Log.w(TAG, "networks", it)
             host.note("networks failed: $it")
         }
@@ -242,7 +243,7 @@ class Brain internal constructor(
     }
 }
 
-private fun Processors.networkUnits(note: (String) -> Unit) = Units(::bootTime, note, ::networkPause)
+private fun Processors.networkUnits(host: VisionHost) = Units(host.bootTime, host.note, ::networkPause)
 
 private fun Processors.precise(
     ml: Ml,

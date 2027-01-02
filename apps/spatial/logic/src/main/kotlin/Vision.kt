@@ -5,13 +5,16 @@ import io.github.haor.overlap.core.Exposure
 import io.github.haor.overlap.core.Find
 import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Net
+import io.github.haor.overlap.core.Openings
 import io.github.haor.overlap.core.Patch
 import io.github.haor.overlap.core.WallsFirst
 import kotlin.math.max
 import kotlin.math.min
 
 /** Read each answer on the calling thread, including the last check before a picture. */
-internal class VisionHost(
+class VisionHost(
+    val bootTime: () -> Double,
+    val openings: Openings,
     val epoch: () -> Long,
     val cameraReady: () -> Boolean,
     val poseReady: (Boolean) -> Boolean,
@@ -131,7 +134,7 @@ class Detection(val score: Float, val points: FloatArray) {
 const val POINTS = 11
 
 // Keep the camera's packed RGB order all the way to the precise network.
-internal fun ImageSize.cut(b: ByteArray, x: Int, y: Int, w: Int, h: Int): Patch {
+fun ImageSize.cut(b: ByteArray, x: Int, y: Int, w: Int, h: Int): Patch {
     val row = 3 * w
     val rgb = ByteArray(row * h)
     for (i in 0 until h) {

@@ -29,13 +29,13 @@ private fun Hub.followReturn() {
 
 /** Only one owner has the cameras at a time, so all sessions of this work belong to the return. */
 private inline fun counted(log: ReturnLog?, work: () -> Unit) {
-    val count = Ml.openings.count
-    val seconds = Ml.openings.seconds(bootTime())
+    val count = Hub.openings.count
+    val seconds = Hub.openings.seconds(bootTime())
     log?.begins()
     try {
         work()
     } finally {
-        log?.ends(Ml.openings.count - count, Ml.openings.seconds(bootTime()) - seconds)
+        log?.ends(Hub.openings.count - count, Hub.openings.seconds(bootTime()) - seconds)
     }
 }
 

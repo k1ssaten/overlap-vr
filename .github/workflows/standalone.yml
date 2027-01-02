@@ -138,7 +138,7 @@ jobs:
           if [ ! -d "$ANDROID_NDK" ]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk"
           fi
-          apps/spatial/native/build.sh
+          apps/spatial/pico/native/build.sh
 
   feedback:
     runs-on: ubuntu-latest

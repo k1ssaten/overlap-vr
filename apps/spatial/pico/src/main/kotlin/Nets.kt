@@ -64,7 +64,7 @@ private fun hasPeak(scores: FloatArray): Boolean {
 }
 
 /** Finder model behind a picture tensor of any size. */
-class Finder(
+internal class Finder(
     private val ml: Ml,
     backend: Backend,
     source: GlobalTensor,
@@ -126,10 +126,10 @@ class Finder(
 }
 
 /** Side of the picture that the finder looks at. */
-const val SIDE = 896
+internal const val SIDE = 896
 
 /** The second network: it reads how the outline of a station lies in both pictures. */
-class Aligner(private val ml: Ml, backend: Backend, model: String = "c3") : Net {
+internal class Aligner(private val ml: Ml, backend: Backend, model: String = "c3") : Net {
     private val inputs = List(2) { ml.floats(9216, 6) }
     private val outputs = List(2) { ml.floats(2304, 2) }
     private val graph =

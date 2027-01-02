@@ -15,21 +15,20 @@ import com.pico.spatial.ml.securemr.Tensor.DataType
 import com.pico.spatial.ml.securemr.Tensor.MultiDimensionalInitInfo
 import io.github.haor.overlap.core.Exposure
 import io.github.haor.overlap.core.NoOutput
-import io.github.haor.overlap.core.Openings
 import io.github.haor.overlap.core.Wake
 import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
-typealias Backend = Pipeline.ModelInferenceType
+internal typealias Backend = Pipeline.ModelInferenceType
 
 /**
  * One SpatialML session. All calls belong to one worker thread. The library frees nothing by
  * itself: its cleaner waits for references that are collected together with their objects. Without
  * [close] each session stays in the service until the app ends.
  */
-class Ml internal constructor(
+internal class Ml(
     private val context: Context,
     private val host: VisionHost,
     width: Int,
@@ -59,7 +58,7 @@ class Ml internal constructor(
             )
         val service = connect(context, active)
         if (cameras) {
-            while (!openings.begin(bootTime())) {
+            while (!host.openings.begin(host.bootTime())) {
                 checkActive()
                 Thread.sleep(50)
             }
@@ -74,7 +73,7 @@ class Ml internal constructor(
             }
             session = checkNotNull(service.createSession(info)) { "SpatialML gave no session" }
         } catch (e: Throwable) {
-            if (cameras) openings.end(bootTime())
+            if (cameras) host.openings.end(host.bootTime())
             throw e
         }
         Log.i(TAG, "SpatialML $owner opened")
@@ -94,7 +93,7 @@ class Ml internal constructor(
         try {
             release()
         } finally {
-            if (cameras) openings.end(bootTime())
+            if (cameras) host.openings.end(host.bootTime())
         }
     }
 
@@ -283,9 +282,6 @@ class Ml internal constructor(
     }
 
     companion object {
-        /** For the whole app: every session with cameras begins here. */
-        internal val openings = Openings()
-
         private var instance: SpatialMLInstance? = null
 
         @Synchronized

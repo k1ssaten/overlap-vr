@@ -11,7 +11,7 @@ import io.github.haor.overlap.core.Processor
  * The values of this kind of headset: PICO OS 6.4.0 on the SM8850. Each was measured on its own, and the rest
  * of the app asks for it here. Another headset brings its own file.
  */
-internal object Device {
+object Device {
     /**
      * Seconds after the display went on, with this app closed. After 10 to 90 s in the dark the last colour
      * camera of the system was open at 1.5 to 1.7, and the tracking was back at 1.0. After four minutes it

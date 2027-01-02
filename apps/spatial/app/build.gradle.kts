@@ -9,10 +9,8 @@ require(updateRepo.isEmpty() || updateRepo.matches(Regex("[A-Za-z0-9_-]+/[A-Za-z
     "Expected update repository OWNER/REPO"
 }
 
-val pico = "6.3.4"
-
-// The PICO emulator runs an older system and needs the SDK of that time.
-val picoEmulator = "6.1.9"
+val pico = providers.gradleProperty("picoSdk").get()
+val picoEmulator = providers.gradleProperty("picoEmulatorSdk").get()
 
 android {
     namespace = "io.github.haor.overlap"
@@ -81,12 +79,12 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation(project(":logic"))
-    implementation("com.pico.spatial.ml:securemr:$pico")
-    implementation("com.pico.spatial.ml:readback:$pico")
+    implementation(project(":pico"))
     implementation("com.pico.spatial.core:core:$pico")
     implementation("com.pico.spatial.ui:platform:$pico")
     implementation("com.pico.spatial.ui:foundation:$pico")
     implementation("com.pico.spatial.ui:design:$pico")
+    // Stand reads HMD poses in Stage coordinates while drawing the room.
     implementation("com.pico.spatial.tracking:tracking:$pico")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3:1.4.0")

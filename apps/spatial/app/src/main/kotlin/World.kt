@@ -139,8 +139,9 @@ fun Hub.take(p: HeadPose) {
                     newWorld(epoch, "gap", gapAt = p.t.takeIf { brief })
                 }
             }
-            if (p.local != null && it.local !== p.local) {
-                val change = notedLocal?.let { l -> l.back() * p.local }
+            val local = p.local
+            if (local != null && it.local !== local) {
+                val change = notedLocal?.let { l -> l.back() * local }
                 val mm = if (change == null) 0.0 else 1e3 * norm(sub(change.at(p.p), p.p))
                 val turned = if (change == null) 0.0 else degrees(norm(turnOf(change.r)))
                 // The system can also move the frame in many small steps. Tell only their sum.
@@ -149,7 +150,7 @@ fun Hub.take(p: HeadPose) {
                         "local frame changed %.1f mm %.2f deg, pose gap %.3f s"
                             .format(mm, turned, gap)
                     )
-                if (change == null || mm > 3 || turned > .1) notedLocal = p.local
+                if (change == null || mm > 3 || turned > .1) notedLocal = local
             }
             if (gap < .15 && moved) {
                 note("the world has jumped")

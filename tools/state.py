@@ -21,6 +21,7 @@ PACKAGE = "io.github.haor.overlap."
 SPATIAL = Path(__file__).resolve().parents[1] / "apps/spatial"
 CLASSES = (
     Path("app/build/tmp/kotlin-classes/headsetDebug"),
+    Path("pico/build/tmp/kotlin-classes/headsetDebug"),
     Path("logic/build/classes/kotlin/main"),
 )
 
@@ -113,7 +114,7 @@ def summary(rows):
         counts[source][2] += outside
     files = {
         path.name: path
-        for source in ("app/src/main", "app/src/headset", "logic/src/main")
+        for source in ("app/src/main", "app/src/headset", "pico/src/main", "logic/src/main")
         for path in (SPATIAL / source / "kotlin").glob("*.kt")
     }
     print("Source                 Fields  Writers  Outside  Lines")

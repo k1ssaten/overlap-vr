@@ -10,7 +10,6 @@ import io.github.haor.overlap.core.EyeShift
 import io.github.haor.overlap.core.LensRecord
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.SelfCal
-import io.github.haor.overlap.core.quatMatrix
 import java.io.File
 import java.io.IOException
 import kotlin.math.sqrt
@@ -40,8 +39,6 @@ fun wxyz(r: DoubleArray): DoubleArray {
     q[k + 1] = (r[3 * i + k] + r[3 * k + i]) / d
     return q
 }
-
-fun matrix(q: DoubleArray) = quatMatrix(doubleArrayOf(q[1], q[2], q[3], q[0]))
 
 internal fun JSONObject.text(key: String, max: Int): String {
     val v = get(key)

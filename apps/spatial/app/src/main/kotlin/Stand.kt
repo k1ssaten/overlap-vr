@@ -45,14 +45,14 @@ internal constructor(
         private set
 
     private var scene: Scene? = null
-    private var eyes: EyeReader? = null
+    private var eyes: GazeSource? = null
 
     @Synchronized
     internal fun gaze(now: Double, inWorld: Move): Gaze? {
         if (visit.reason != Visit.Reason.MEASURE || !current() || visit.start.paused || !Hub.awake())
             return null
         val h = room.head ?: return null
-        val reader = eyes ?: EyeReader(visit.context).also { eyes = it }
+        val reader = eyes ?: Hub.eyes(visit.context).also { eyes = it }
         val ray = reader.read(now, h) ?: return null
         val size = caption.size
         val placement = caption.placement
