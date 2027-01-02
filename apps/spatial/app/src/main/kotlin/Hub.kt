@@ -41,7 +41,7 @@ object Hub {
     internal lateinit var host: Host
         private set
 
-    private lateinit var poses: HeadPoses
+    private lateinit var poses: PoseSource
     internal val poseFailure
         get() = poses.failure
 
@@ -76,7 +76,7 @@ object Hub {
     val devices
         get() = Link.replies.devices
 
-    internal val visionHost =
+    private val visionHost =
         VisionHost(
             epoch = { epoch },
             cameraReady = this::cameraReady,
@@ -88,9 +88,8 @@ object Hub {
             wallsMayFind = this::wallsMayFind,
             note = this::note,
         )
-    internal val processors by lazy { Processors(context) }
     val kit by lazy { Kit(context, this::note) }
-    val brain by lazy { Brain(context, visionHost, processors) }
+    val brain by lazy { Brain(context, visionHost, Processors(context)) }
 
     val allowedPCs: List<AllowedPC>
         get() = memory.allowedPCs
@@ -121,7 +120,7 @@ object Hub {
         val id = memory.id
         headsetCode = id.takeLast(4).uppercase()
         host = Link.prepare(id, memory)
-        poses = prepareTracking()
+        poses = prepareTracking { take, note -> HeadPoses(context, take, note) }
         lookAtPower()
         // A page cannot read a state that another thread creates while the page is composed.
         // This loads the files that hold states before the threads start.

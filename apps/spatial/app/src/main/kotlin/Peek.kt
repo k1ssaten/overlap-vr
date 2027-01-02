@@ -5,6 +5,7 @@ import io.github.haor.overlap.core.Backing
 import io.github.haor.overlap.core.Glance
 import io.github.haor.overlap.core.Glimpse
 import io.github.haor.overlap.core.Move
+import io.github.haor.overlap.core.Net
 import io.github.haor.overlap.core.NoOutput
 import io.github.haor.overlap.core.Pose
 import io.github.haor.overlap.core.PoseTrack
@@ -33,13 +34,24 @@ fun PoseTrack.now(): Pose? = at(last - .013)
 /** The head is calm enough for a picture. */
 fun calm(p: Pose) = norm(p.w) < .8
 
+fun peek(
+    @Suppress("UNUSED_PARAMETER") context: Context,
+    glance: Glance,
+    bodies: Map<Int, Move>,
+    reach: Double,
+    track: PoseTrack,
+    go: () -> Boolean,
+    room: Glance.Room? = null,
+    newView: (Pose) -> Boolean = { true },
+): Peeked = peek(Hub.brain, glance, bodies, reach, track, go, room, newView)
+
 /**
  * Some pictures of known stations while the user plays: one session with the precise network and
  * the cameras, nothing else. The cameras open last, when a station is in view, and close with the
  * session. [go] tells if the work may go on.
  */
-fun peek(
-    context: Context,
+internal fun peek(
+    vision: Vision,
     glance: Glance,
     bodies: Map<Int, Move>,
     reach: Double,
@@ -67,17 +79,15 @@ fun peek(
     var black = 0
     var on = ""
     Cost.begin("keep").use { cost ->
-        val units = Hub.processors.networkUnits(Hub::note)
+        val inspection = vision.inspection()
         val epoch = Hub.epoch
         fun active() = go() && Hub.epoch == epoch
         var tries = 0
-        fun look(ml: Ml) {
-            val (plain, processor) = Hub.processors.precise(ml, units)
-            on = "$processor"
+        fun look(camera: Vision.Camera, plain: Net, processor: String) {
+            on = processor
             val net = cost.timed(plain)
-            val camera = Pictures(ml)
-            val left = ByteArray(Device.image.bytes)
-            val right = ByteArray(Device.image.bytes)
+            val left = ByteArray(vision.image.bytes)
+            val right = ByteArray(vision.image.bytes)
             ready = awakeTime()
             var last = IntArray(4)
             var next = 0.0
@@ -95,14 +105,15 @@ fun peek(
                     continue
                 }
                 if (opened.isNaN() && !Hub.camerasMayOpen()) break
-                val stamp = cost.camera.time(camera::take)
-                if (stamp == null) {
+                val picture = cost.camera.time(camera::take)
+                if (picture == null) {
                     Thread.sleep(10)
                     continue
                 }
                 if (opened.isNaN()) opened = now
                 tries++
                 cost.taken++
+                val stamp = picture.stamp
                 if (stamp.contentEquals(last)) {
                     cost.repeat++
                     Thread.sleep(10)
@@ -116,8 +127,8 @@ fun peek(
                     continue
                 }
                 cost.copy.time {
-                    ml.readRows(camera.left, left, Device.image.height)
-                    ml.readRows(camera.right, right, Device.image.height)
+                    picture.read(0, left)
+                    picture.read(1, right)
                 }
                 // The head pose arrives a few ms after the picture.
                 val end = bootTime() + .12
@@ -128,7 +139,7 @@ fun peek(
                     continue
                 }
                 fun crop(eye: Int, x: Int, y: Int, w: Int, h: Int) =
-                    cost.crop.time { cut(if (eye == 0) left else right, x, y, w, h) }
+                    cost.crop.time { picture.image.cut(if (eye == 0) left else right, x, y, w, h) }
                 val new =
                     places.toList().mapNotNull { (k, body) ->
                         glance.look(net, at, k, body, reach, ::crop, ::timeLeft)
@@ -159,14 +170,13 @@ fun peek(
         // Here the cameras share the model session. Each replacement must pass the full
         // opening checks and pause. Keep only completed observations from the old session.
         while (true) try {
-            Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = ::active)
-                .use(::look)
+            inspection.run(::active, ::look)
             break
         } catch (e: NoOutput) {
             if (!active()) throw InterruptedException("session ended")
-            if (tries >= MOST || !timeLeft() || units.order(Hub.processors.forOutlines).isEmpty()) break
+            if (tries >= MOST || !timeLeft() || !inspection.available()) break
         }
-        if (units.recovering && seen.isEmpty()) throw NoOutput()
+        if (inspection.recovering && seen.isEmpty()) throw NoOutput()
     }
     val end = awakeTime()
     val text =

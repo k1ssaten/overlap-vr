@@ -45,20 +45,6 @@ private fun poseTime(ns: Long): Double {
     throw IOException(reason)
 }
 
-/** A head pose: s on the boot clock, m, rotation w x y z. */
-class HeadPose(
-    val t: Double,
-    val p: DoubleArray,
-    val q: DoubleArray,
-    val local: Move? = null,
-    val map: Pause.Comparison? = null,
-    val firstInStream: Boolean = false,
-    val frame: MapSample? = null,
-)
-
-/** The optional stationary frame travels with the pose at which the system was asked for it. */
-class MapSample(val start: Double, val end: Double, val stationary: Move)
-
 internal fun ByteBuffer.mapSample(): MapSample {
     val start = long * 1e-9
     val end = long * 1e-9
@@ -67,11 +53,6 @@ internal fun ByteBuffer.mapSample(): MapSample {
     // The tracking basis is (-y, x, z). The native quaternion is wxyz.
     val rotation = quatMatrix(doubleArrayOf(-q[2], q[1], q[3], q[0]))
     return MapSample(start, end, Move(rotation, vec(-p[1], p[0], p[2])))
-}
-
-internal enum class PoseFailure {
-    RETRYING,
-    REPEATED,
 }
 
 /** Main thread. Only a pose proves the new reader works. A binding alone proves nothing. */
@@ -118,14 +99,14 @@ internal class PoseRetry(private val bind: () -> Unit, private val later: (Long,
 }
 
 /** Reads the head poses from the process that asks the system for them. */
-class HeadPoses(
+internal class HeadPoses(
     private val context: Context,
     private val take: (HeadPose) -> Unit,
     private val note: (String) -> Unit,
-) {
+) : PoseSource {
     private val main = Handler(Looper.getMainLooper())
     private val retry = PoseRetry(::bind) { ms, work -> main.postDelayed(work, ms) }
-    internal val failure
+    override val failure
         get() = retry.failure
 
     private var link: Connection? = null
@@ -174,7 +155,7 @@ class HeadPoses(
         override fun onNullBinding(name: ComponentName) = failed("head pose binding empty")
     }
 
-    fun start() = retry.start()
+    override fun start() = retry.start()
 
     private fun bind() {
         if (link != null) return
@@ -189,7 +170,7 @@ class HeadPoses(
         if (!bound) connection.failed("head pose binding refused")
     }
 
-    fun stop() {
+    override fun stop() {
         retry.stop()
         unbind()
     }

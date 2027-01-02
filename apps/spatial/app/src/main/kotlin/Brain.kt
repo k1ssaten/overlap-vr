@@ -39,19 +39,6 @@ class Kit(context: Context, private val note: (String) -> Unit) {
         Sightings(rig, saved = saved, calibration = calibration, say = note)
 }
 
-/** Read each answer on the calling thread, including the last check before a picture. */
-internal class VisionHost(
-    val epoch: () -> Long,
-    val cameraReady: () -> Boolean,
-    val poseReady: (Boolean) -> Boolean,
-    val mayUseCamera: () -> Boolean,
-    val networksMayLoad: () -> Boolean,
-    val lost: () -> Boolean,
-    val visible: () -> Boolean,
-    val wallsMayFind: (WallsFirst, Double) -> Boolean,
-    val note: (String) -> Unit,
-)
-
 /**
  * Both networks, on a thread of their own. To load them takes most of the time that a user would
  * wait, so they stay loaded for a while: from the window to the room, and until a second look. They
@@ -61,21 +48,54 @@ class Brain internal constructor(
     private val context: Context,
     private val host: VisionHost,
     private val processors: Processors,
-) {
-    inner class Tools(
+) : Vision {
+    override val image = Device.image
+    override val initialInterval = processors.last.interval
+
+    override fun frame() = Vision.Frame(image, SIDE)
+
+    override fun openCamera(forFinder: Boolean, active: () -> Boolean): Vision.Camera {
+        val ml = Ml(context, host, image.width, image.height, active = active)
+        try {
+            return PicoCamera(ml, forFinder)
+        } catch (e: Throwable) {
+            ml.close()
+            throw e
+        }
+    }
+
+    override fun inspection(): Vision.Inspection =
+        object : Vision.Inspection {
+            private val units = processors.networkUnits(host.note)
+
+            override val recovering
+                get() = units.recovering
+
+            override fun available() = units.order(processors.forOutlines).isNotEmpty()
+
+            override fun run(active: () -> Boolean, work: (Vision.Camera, Net, String) -> Unit) {
+                Ml(context, host, image.width, image.height, active = active).use { ml ->
+                    val (net, on) = processors.precise(ml, units)
+                    work(PicoCamera(ml, forFinder = false), net, "$on")
+                }
+            }
+        }
+
+    private inner class Tools(
         private val ml: Ml,
         private val source: GlobalTensor,
         private val finder: Finder,
-        val net: Net,
-        val processor: Processor<Backend>,
-    ) {
-        val resting
-            get() = units.resting(processor)
+        override val net: Net,
+        private val unit: Processor<Backend>,
+    ) : Vision.Tools {
+        override val processor = Vision.FinderInfo("$unit", unit.interval)
+        override val resting
+            get() = units.resting(unit)
 
-        fun find(small: ByteArray, step: (String) -> Unit = {}): List<Detection> {
+        override fun find(frame: Vision.Frame, step: (String) -> Unit): List<Detection> {
             step("input")
-            ml.writeBytes(source, small)
-            return units.picture(processor, ml::checkActive) {
+            ml.writeBytes(source, frame.small)
+            return units.picture(unit, ml::checkActive) {
                 step("submit")
                 finder.submit()
                 step("await")
@@ -104,11 +124,11 @@ class Brain internal constructor(
             host.note("networks failed: $it")
         }
 
-    fun warm() = worker.warm { it.tools }
+    override fun warm() = worker.warm { it.tools }
 
     /** The networks wait for the walls, see [WallsFirst]. No station can be found meanwhile. */
     @Volatile
-    var held = false
+    override var held = false
         private set
 
     private fun after(walls: WallsFirst, ml: Ml) {
@@ -125,14 +145,14 @@ class Brain internal constructor(
     }
 
     /** A replacement list can arrive during loading. Keep the session across the helper's exit. */
-    fun outlines(work: (Ml, Net) -> Unit) {
+    override fun outlines(work: (() -> Unit, Net) -> Unit) {
         worker.run {
-            work(it.ml, it.outline.first)
+            work(it.ml::checkActive, it.outline.first)
             grace.used(bootTime())
         }
     }
 
-    fun run(short: Boolean = false, work: (Tools) -> Unit) {
+    override fun withFinder(short: Boolean, work: (Vision.Tools) -> Unit) {
         quick = short
         urgent = !short
         try {
@@ -148,10 +168,10 @@ class Brain internal constructor(
      * The walls can bring the place back while the finder still works, and that cancels its run. The
      * check that follows needs the networks at the next sight of a station.
      */
-    fun used() = grace.used(bootTime())
+    override fun used() = grace.used(bootTime())
 
     /** The user still looks around for a station, and one can come into view at any moment. */
-    fun hold() = grace.hold(bootTime())
+    override fun hold() = grace.hold(bootTime())
 
     private fun order() = units.order(processors.forFinder(host.visible() || quick), processors.last)
 
@@ -222,9 +242,9 @@ class Brain internal constructor(
     }
 }
 
-internal fun Processors.networkUnits(note: (String) -> Unit) = Units(::bootTime, note, ::networkPause)
+private fun Processors.networkUnits(note: (String) -> Unit) = Units(::bootTime, note, ::networkPause)
 
-internal fun Processors.precise(
+private fun Processors.precise(
     ml: Ml,
     units: Units<Processor<Backend>>,
 ): Pair<Net, Processor<Backend>> {

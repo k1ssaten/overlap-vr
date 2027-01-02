@@ -72,10 +72,10 @@ internal val Hub.head: DoubleArray?
 val Hub.floor
     get() = ground
 
-internal fun Hub.prepareTracking(): HeadPoses {
+internal fun Hub.prepareTracking(source: PoseSource.Factory): PoseSource {
     worldSleep = slept() ?: Double.NaN
     name = worldName()
-    return HeadPoses(context, this::take, this::note)
+    return source.create(this::take, this::note)
 }
 
 fun Hub.stageFloor(world: String, headY: Double, height: Double) {

@@ -5,8 +5,6 @@ import android.os.SystemClock
 import android.system.ErrnoException
 import android.util.Log
 import io.github.haor.overlap.core.Backdrops
-import io.github.haor.overlap.core.CameraClock
-import io.github.haor.overlap.core.Find
 import io.github.haor.overlap.core.Gate
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.LateAnswer
@@ -16,11 +14,9 @@ import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Net
 import io.github.haor.overlap.core.NoOutput
 import io.github.haor.overlap.core.NoUnit
-import io.github.haor.overlap.core.Patch
 import io.github.haor.overlap.core.Places
 import io.github.haor.overlap.core.Pose
 import io.github.haor.overlap.core.PoseTrack
-import io.github.haor.overlap.core.Processor
 import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.core.Recall
 import io.github.haor.overlap.core.SelfCal
@@ -95,9 +91,9 @@ internal class FinderBurst {
  * Without a list of the stations it collects what stands where; the list may come later.
  */
 class CameraMeasure(
-    private val context: Context,
+    context: Context,
     private val kit: Kit,
-    private val brain: Brain,
+    private val vision: Vision,
     private val track: PoseTrack,
     list: List<Station>?,
     sight: Sightings,
@@ -107,6 +103,19 @@ class CameraMeasure(
     private val mayOpen: () -> Boolean,
     private val recall: Recall? = null,
 ) : Measure {
+    constructor(
+        context: Context,
+        kit: Kit,
+        brain: Brain,
+        track: PoseTrack,
+        list: List<Station>?,
+        sight: Sightings,
+        quiet: Boolean,
+        wanted: () -> Boolean,
+        mayOpen: () -> Boolean,
+        recall: Recall? = null,
+    ) : this(context, kit, vision = brain, track, list, sight, quiet, wanted, mayOpen, recall)
+
     private val epoch = Hub.epoch
     private val world = Hub.room
 
@@ -168,15 +177,6 @@ class CameraMeasure(
     override var problem: String? = null
         private set
 
-    private class Two {
-        val left = ByteArray(Device.image.bytes)
-        val right = ByteArray(Device.image.bytes)
-        val small = ByteArray(SIDE * SIDE * 3)
-
-        fun cut(eye: Int, x: Int, y: Int, w: Int, h: Int) =
-            cut(if (eye == 0) left else right, x, y, w, h)
-    }
-
     private val backdrops = Backdrops(recall?.rig ?: sight.rig)
     private val visit = if (recall == null) SurveyVisit.begin(world, epoch) else null
     private val views = if (recall == null) LensSurvey(sight, Hub::note) else null
@@ -227,11 +227,12 @@ class CameraMeasure(
     private var fitting = false
 
     /** Both pictures of one moment, and the small one for the finder. */
-    private class Look(val id: Int, val two: Two, val time: Double)
+    private class Look(val id: Int, val two: Vision.Frame, val time: Double)
 
     // A glance may end before the cold finder is ready. Buffer just that first burst.
     private val buffers = if (recall == null) 2 else Recall.PICTURES
-    private val free = ArrayBlockingQueue<Two>(buffers).apply { repeat(buffers) { add(Two()) } }
+    private val free =
+        ArrayBlockingQueue<Vision.Frame>(buffers).apply { repeat(buffers) { add(vision.frame()) } }
     private val looks = ArrayBlockingQueue<Look>(if (recall == null) 1 else buffers)
     /** How many pictures there were; an earlier measurement can have left some of its own. */
     @Volatile private var id = 0
@@ -244,7 +245,7 @@ class CameraMeasure(
     /** When the first picture came and when the networks were ready, s after the start. */
     @Volatile private var firstPicture = Double.NaN
     @Volatile private var firstNetworks = Double.NaN
-    @Volatile private var runsOn: Processor<Backend>? = null
+    @Volatile private var runsOn: Vision.FinderInfo? = null
     override val ended
         get() = !alive || !awake() || quiet && incompatible
 
@@ -315,7 +316,7 @@ class CameraMeasure(
         trace?.save(live)
         return listOf(
             "%.1f s, %d pictures, the first after %.1f s; networks after %.1f s on %s; %d readbacks"
-                .format(bootTime() - begun, id, firstPicture, firstNetworks, runsOn, copies)
+                .format(bootTime() - begun, id, firstPicture, firstNetworks, runsOn?.name, copies)
         ) +
             (live?.report()
                 ?: listOf(
@@ -375,10 +376,7 @@ class CameraMeasure(
         while (alive) {
             try {
                 if (!waitToOpen()) return
-                Ml(context, Hub.visionHost, Device.image.width, Device.image.height) {
-                        alive && awake() && wanted()
-                    }
-                    .use { ml -> watch(Session(ml)) }
+                vision.openCamera(forFinder = true) { alive && awake() && wanted() }.use(::watch)
                 // The last calculations still need the networks.
                 while (closing != null && alive && awake()) Thread.sleep(50)
                 return
@@ -400,9 +398,9 @@ class CameraMeasure(
     }
 
     /** Takes pictures until the display goes off. */
-    private fun watch(session: Session) {
+    private fun watch(session: Vision.Camera) {
         // A pose can expire during setup. Wait for a fresh one in this session.
-        val exposure = session.ml.exposure
+        val exposure = session.exposure
         var last: IntArray? = null
         val still = Standstill(3000)
         var copied = 0L
@@ -412,7 +410,7 @@ class CameraMeasure(
                 when {
                     recall != null -> 170L
                     quiet -> 251L
-                    else -> ((runsOn ?: Hub.processors.last).interval * 1000).toLong()
+                    else -> ((runsOn?.interval ?: vision.initialInterval) * 1000).toLong()
                 }
             val wait =
                 exposure.waitForPicture(
@@ -437,13 +435,14 @@ class CameraMeasure(
                 Thread.sleep(20)
                 continue
             }
-            val stamp = cost.camera.time(session::take)
-            if (stamp == null) {
+            val picture = cost.camera.time(session::take)
+            if (picture == null) {
                 still.over()
                 Thread.sleep(10)
                 continue
             }
             cost.taken++
+            val stamp = picture.stamp
             val repeated = stamp.contentEquals(last)
             val previous = session.clock.source
             val time = if (repeated) null else session.timeOf(stamp)
@@ -468,12 +467,7 @@ class CameraMeasure(
                 free.poll()?.let { two ->
                     copied = start
                     try {
-                        cost.copy.time {
-                            session.copy.run()
-                            session.ml.readRows(session.left, two.left, Device.image.height)
-                            session.ml.readRows(session.right, two.right, Device.image.height)
-                            session.ml.readRows(session.small, two.small, SIDE)
-                        }
+                        cost.copy.time { picture.copyTo(two) }
                         copies++
                         if (!looks.offer(Look(firstId + id, two, time))) {
                             cost.busy++
@@ -500,7 +494,7 @@ class CameraMeasure(
         for (go in 1..4) {
             try {
                 if (!alive || !awake()) return
-                brain.run(recall != null, ::serve)
+                vision.withFinder(recall != null, ::serve)
                 return
             } catch (e: InterruptedException) {
                 return
@@ -513,7 +507,7 @@ class CameraMeasure(
         }
     }
 
-    private fun serve(t: Brain.Tools) {
+    private fun serve(t: Vision.Tools) {
         if (firstNetworks.isNaN()) firstNetworks = bootTime() - begun
         runsOn = t.processor
         loaded = true
@@ -539,7 +533,7 @@ class CameraMeasure(
                 try {
                     val found =
                         cost.finder.time {
-                            t.find(look.two.small) { pictureStep = it }
+                            t.find(look.two) { pictureStep = it }
                         }
                     pictureStep = "pose"
                     val spots = take(look, found, net)
@@ -580,7 +574,7 @@ class CameraMeasure(
                     if (recall == null) Log.w(TAG, "picture ${look.id}", e)
                     else if (cost.findErrors == 1)
                         Hub.note(
-                            "recall picture failed on ${t.processor} at $pictureStep ${pictureFailure(e)}"
+                            "recall picture failed on ${t.processor.name} at $pictureStep ${pictureFailure(e)}"
                         )
                     if (t.resting || ++pictureFailures > 5) throw e
                 } finally {
@@ -614,7 +608,7 @@ class CameraMeasure(
             remember(look, pose, emptyList())
             return emptyList()
         }
-        val finds = found.map(Detection::inPicture)
+        val finds = found.map(look.two::inPicture)
         trace?.add(look.id, pose, finds)
         val spots =
             selected.spots(look.id, pose, finds) { eye, x, y, w, h ->
@@ -789,13 +783,22 @@ class CameraMeasure(
     }
 }
 
+internal fun lateAnswer(
+    kit: Kit,
+    brain: Brain,
+    list: List<Station>,
+    sight: Sightings,
+    rejected: (Rejection) -> Unit = {},
+    wanted: () -> Boolean = { true },
+): Progress? = lateAnswer(kit, vision = brain, list, sight, rejected, wanted)
+
 /**
  * The answer for a list that came after the stations were seen: no camera and no user is needed. It
  * returns null when what was seen is not enough.
  */
 internal fun lateAnswer(
     kit: Kit,
-    brain: Brain,
+    vision: Vision,
     list: List<Station>,
     sight: Sightings,
     rejected: (Rejection) -> Unit = {},
@@ -828,13 +831,13 @@ internal fun lateAnswer(
             )
             .apply { priority = Thread.NORM_PRIORITY - 1 }
     try {
-        brain.outlines { ml, precise ->
+        vision.outlines { checkActive, precise ->
             if (!wanted()) return@outlines
             val net = cost.timed(precise)
             if (work.state == Thread.State.NEW) work.start()
             // Return the shared networks between batches. Closing the gate wakes the solver.
             while (work.isAlive && wanted()) {
-                ml.checkActive()
+                checkActive()
                 gate.serve(45, net, 10)
             }
         }
@@ -857,38 +860,32 @@ internal fun lateAnswer(
     return null
 }
 
-/** What one session with the cameras holds. */
-internal open class Pictures(val ml: Ml) {
-    val left = ml.image(Device.image.height, Device.image.width)
-    val right = ml.image(Device.image.height, Device.image.width)
-    val clock = CameraClock()
-    private val stamp = ml.stamp()
-    private val lens = ml.floats(3, 3)
-    private val camera = ml.camera(right, left, stamp, lens)
-
-    /** Takes a picture and gives its time stamp. The first run opens the cameras. */
-    fun take(): IntArray? {
-        if (!camera.run()) return null
-        return ml.read(stamp) { b -> IntArray(4) { b.getInt(4 * it) } }
-    }
-}
+internal fun roomView(
+    @Suppress("UNUSED_PARAMETER") context: Context,
+    track: PoseTrack,
+    reader: Backdrops,
+    wanted: () -> Boolean,
+    probe: Places.Probe,
+): View? = roomView(Hub.brain, track, reader, wanted, probe)
 
 /** A single dated stereo pair. Close the camera before reading points. No network is needed. */
 internal fun roomView(
-    context: Context,
+    vision: Vision,
     track: PoseTrack,
     reader: Backdrops,
     wanted: () -> Boolean,
     probe: Places.Probe,
 ): View? {
     if (!wanted() || !Hub.camerasMayOpen()) return probe.stop("blocked")
-    Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = wanted).use { ml ->
-        val camera = Pictures(ml)
+    vision.openCamera(forFinder = false, active = wanted).use { camera ->
         var pose: Pose? = null
+        var picture: Vision.Picture? = null
         fun shot(): Shot {
             // CameraClock needs two distinct stamps, sometimes three after a wake.
-            val time = camera.take()?.let(camera::timeOf) ?: return Shot.NONE
+            val pair = camera.take() ?: return Shot.NONE
+            val time = camera.timeOf(pair.stamp) ?: return Shot.NONE
             val at = track.poseAt(time, wanted) ?: return Shot.NO_POSE
+            picture = pair
             pose = at
             return if (turning(at)) Shot.TURNING else Shot.CALM
         }
@@ -902,7 +899,8 @@ internal fun roomView(
             ?.let {
                 return probe.stop(it)
             }
-        return camera.view(checkNotNull(pose), reader, probe, ByteArray(Device.image.bytes))
+        return checkNotNull(picture)
+            .view(checkNotNull(pose), reader, probe, ByteArray(vision.image.bytes))
     }
 }
 
@@ -914,7 +912,7 @@ internal fun PoseTrack.poseAt(time: Double, wanted: () -> Boolean): Pose? {
 }
 
 /** Small grey copies of the newest pair, read through one buffer. */
-internal fun Pictures.view(
+internal fun Vision.Picture.view(
     pose: Pose,
     reader: Backdrops,
     probe: Places.Probe,
@@ -923,45 +921,24 @@ internal fun Pictures.view(
     var current = -1
     return reader.view(pose) { eye, x, y, w, h ->
         if (eye != current) {
-            ml.readRows(if (eye == 0) left else right, pixels, Device.image.height)
+            read(eye, pixels)
             if (eye == 0) {
                 val sample = pixels.indices step 256
                 probe.light = sample.sumOf { pixels[it].toInt() and 255 } / sample.count()
             }
             current = eye
         }
-        cut(pixels, x, y, w, h)
+        image.cut(pixels, x, y, w, h)
     }
 }
-
-/** From the small picture of the finder to the full one. */
-internal fun Detection.inPicture() =
-    Find(score, FloatArray(2 * POINTS) { points[it] * (if (it % 2 == 0) Device.image.width else Device.image.height) / SIDE })
 
 /** Too fast for the points of the surroundings. Outlines allow more, see [calm]. */
 private fun turning(p: Pose) = norm(p.w) > .5
 
-/** The same with a small copy for the finder. */
-internal open class Session(ml: Ml) : Pictures(ml) {
-    val small = ml.image(SIDE, SIDE)
-    val copy = ml.Graph { with(ml) { shrink(left, small, Device.image.height, Device.image.width, SIDE, SIDE) } }
-}
-
-internal fun Pictures.timeOf(s: IntArray): Double? =
+internal fun Vision.Camera.timeOf(s: IntArray): Double? =
     clock.time(
         s[1] + s[3] * 1e-9,
         System.nanoTime() * 1e-9,
         bootTime(),
         System.currentTimeMillis() * 1e-3,
     )
-
-// Keep the camera's packed RGB order all the way to the precise network.
-internal fun cut(b: ByteArray, x: Int, y: Int, w: Int, h: Int): Patch {
-    val row = 3 * w
-    val rgb = ByteArray(row * h)
-    for (i in 0 until h) {
-        val start = 3 * ((y + i) * Device.image.width + x)
-        b.copyInto(rgb, i * row, start, start + row)
-    }
-    return Patch(x, y, w, h, rgb)
-}

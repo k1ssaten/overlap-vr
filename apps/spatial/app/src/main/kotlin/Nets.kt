@@ -9,24 +9,6 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
-/** The first point is the tracking origin. All coordinates are in pixels of the finder image. */
-class Detection(val score: Float, val points: FloatArray) {
-    val size
-        get() = max(range(0), range(1))
-
-    private fun range(k: Int): Float {
-        var a = Float.MAX_VALUE
-        var b = -Float.MAX_VALUE
-        for (i in 0 until POINTS) {
-            val v = points[2 * i + k]
-            a = min(a, v)
-            b = max(b, v)
-        }
-        return b - a
-    }
-}
-
-const val POINTS = 11
 private const val STEP = 4f
 private const val MIN_SCORE = .4f
 

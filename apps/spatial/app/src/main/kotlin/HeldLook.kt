@@ -91,9 +91,8 @@ internal class SharedExposure {
  * and the first answer counts, except for a map checked only by a detail.
  */
 internal class HeldLook(
-    private val context: Context,
     private val kit: Kit,
-    private val brain: Brain,
+    private val vision: Vision,
     private val track: PoseTrack,
     private val lookout: Lookout,
     private val trigger: RecallTrigger,
@@ -102,15 +101,22 @@ internal class HeldLook(
     private val report: ReturnLog,
     private val owner: Held,
 ) : AutoCloseable {
-    private class Two {
-        val left = ByteArray(PICTURE)
-        val right = ByteArray(PICTURE)
-        val small = ByteArray(SIDE * SIDE * 3)
-    }
+    constructor(
+        @Suppress("UNUSED_PARAMETER") context: Context,
+        kit: Kit,
+        brain: Brain,
+        track: PoseTrack,
+        lookout: Lookout,
+        trigger: RecallTrigger,
+        start: Recall,
+        wallSurvey: Survey?,
+        report: ReturnLog,
+        owner: Held,
+    ) : this(kit, brain, track, lookout, trigger, start, wallSurvey, report, owner)
 
     private class Look(
         val id: Int,
-        val two: Two,
+        val two: Vision.Frame,
         val pose: Pose,
         val taken: Double,
         val shared: SharedExposure?,
@@ -123,21 +129,24 @@ internal class HeldLook(
         val shared: SharedExposure?,
     )
 
-    private class Eyes(ml: Ml) : Session(ml), Shots {
+    private inner class Eyes(private val camera: Vision.Camera) : Shots {
         private var last: IntArray? = null
-        private val pixels by lazy { ByteArray(PICTURE) }
+        private val pixels by lazy { ByteArray(vision.image.bytes) }
+        lateinit var picture: Vision.Picture
+            private set
 
         override fun next(): Double? {
-            val stamp = take() ?: return null
+            picture = camera.take() ?: return null
+            val stamp = picture.stamp
             if (stamp.contentEquals(last)) return Double.NaN
             last = stamp
-            return timeOf(stamp) ?: Double.NaN
+            return camera.timeOf(stamp) ?: Double.NaN
         }
 
         fun wall(pose: Pose, reader: Backdrops, probe: Places.Probe) =
-            view(pose, reader, probe, pixels)
+            picture.view(pose, reader, probe, pixels)
 
-        override fun close() = ml.close()
+        override fun close() = camera.close()
     }
 
     @Volatile private var alive = true
@@ -171,7 +180,9 @@ internal class HeldLook(
     @Volatile private var latest = emptyList<Spot>()
 
     private val free =
-        ArrayBlockingQueue<Two>(Recall.PICTURES).apply { repeat(Recall.PICTURES) { add(Two()) } }
+        ArrayBlockingQueue<Vision.Frame>(Recall.PICTURES).apply {
+            repeat(Recall.PICTURES) { add(vision.frame()) }
+        }
     private val looks = ArrayBlockingQueue<Look>(Recall.PICTURES)
     private val views = ArrayBlockingQueue<Wall>(1)
     private val cost = Cost.begin("held")
@@ -251,12 +262,11 @@ internal class HeldLook(
 
     private fun open(): Eyes {
         report.allowed(bootTime())
-        val ml =
-            Ml(context, Hub.visionHost, Device.image.width, Device.image.height, active = ::goesOn)
+        val camera = vision.openCamera(forFinder = true, active = ::goesOn)
         try {
-            return Eyes(ml)
+            return Eyes(camera)
         } catch (e: Throwable) {
-            ml.close()
+            camera.close()
             throw e
         }
     }
@@ -306,12 +316,7 @@ internal class HeldLook(
     private fun finder(eyes: Eyes, pose: Pose, taken: Double, shared: SharedExposure?) {
         val two = free.poll() ?: return
         try {
-            cost.copy.time {
-                eyes.copy.run()
-                eyes.ml.readRows(eyes.left, two.left, Device.image.height)
-                eyes.ml.readRows(eyes.right, two.right, Device.image.height)
-                eyes.ml.readRows(eyes.small, two.small, SIDE)
-            }
+            cost.copy.time { eyes.picture.copyTo(two) }
             looks.add(Look(pictures, two, pose, taken, shared))
         } catch (e: Throwable) {
             free.add(two)
@@ -390,7 +395,7 @@ internal class HeldLook(
                 continue
             }
             try {
-                brain.run(true) { serve(it, round) }
+                vision.withFinder(true) { serve(it, round) }
                 return
             } catch (e: InterruptedException) {
                 // A short gap can end the session of the networks and leave the cameras open.
@@ -404,16 +409,16 @@ internal class HeldLook(
         }
     }
 
-    private fun serve(t: Brain.Tools, round: Round) {
+    private fun serve(t: Vision.Tools, round: Round) {
         loaded = true
-        report.loaded(bootTime(), "${t.processor}".substringAfterLast('_'))
+        report.loaded(bootTime(), t.processor.name.substringAfterLast('_'))
         val judge = kit.judge(search, cost.timed(t.net))
         var failures = 0
         try {
             while (alive) {
                 val look = looks.poll(20, TimeUnit.MILLISECONDS) ?: continue
                 try {
-                    val found = cost.finder.time { t.find(look.two.small) }
+                    val found = cost.finder.time { t.find(look.two) }
                     if (!inspect(look, found, judge, round)) return
                     failures = 0
                 } catch (e: InterruptedException) {
@@ -424,7 +429,7 @@ internal class HeldLook(
                 } catch (e: Exception) {
                     cost.findErrors++
                     if (cost.findErrors == 1)
-                        Hub.note("recall picture failed on ${t.processor} ${pictureFailure(e)}")
+                        Hub.note("recall picture failed on ${t.processor.name} ${pictureFailure(e)}")
                     if (t.resting || ++failures > 5) throw e
                 } finally {
                     free.add(look.two)
@@ -432,7 +437,7 @@ internal class HeldLook(
             }
         } finally {
             loaded = false
-            brain.used()
+            vision.used()
         }
     }
 
@@ -440,8 +445,8 @@ internal class HeldLook(
     private fun inspect(look: Look, found: List<Detection>, judge: Judge, round: Round): Boolean {
         val two = look.two
         val spots =
-            sight.spots(look.id, look.pose, found.map(Detection::inPicture)) { eye, x, y, w, h ->
-                cost.crop.time { cut(if (eye == 0) two.left else two.right, x, y, w, h) }
+            sight.spots(look.id, look.pose, found.map(two::inPicture)) { eye, x, y, w, h ->
+                cost.crop.time { two.cut(eye, x, y, w, h) }
             }
         val now = search
         val answer =
@@ -499,7 +504,6 @@ internal class HeldLook(
     }
 
     private companion object {
-        val PICTURE = Device.image.bytes
         /** `PowerManager.THERMAL_STATUS_SEVERE`. Half of all logged minutes in a stream have it. */
         const val HOT = 3
     }

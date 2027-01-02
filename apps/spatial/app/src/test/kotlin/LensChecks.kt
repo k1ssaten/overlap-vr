@@ -22,6 +22,7 @@ import kotlin.math.abs
 
 /** Run without a device. The original survey and the trial use different optics and bodies. */
 fun main() {
+    stereoFrame()
     val visit = SurveyVisit("home", 12)
     check(visit.current(visit, "home", 12))
     check(!visit.current(SurveyVisit("home", 12), "home", 12))
@@ -146,4 +147,19 @@ fun main() {
     }
 
     println("Closed survey checks passed")
+}
+
+// A non-square source exposes a swapped axis or a crop that uses the finder row stride.
+private fun stereoFrame() {
+    val frame = Vision.Frame(ImageSize(8, 4, 1.0), side = 4)
+    frame.left.fill(1)
+    frame.right.indices.forEach { frame.right[it] = it.toByte() }
+    val left = frame.cut(0, 6, 2, 2, 2)
+    val right = frame.cut(1, 6, 2, 2, 2)
+    frame.right.fill(0)
+    check(left.rgb.all { it == 1.toByte() })
+    check(right.rgb.contentEquals(byteArrayOf(66, 67, 68, 69, 70, 71, 90, 91, 92, 93, 94, 95)))
+    val hit = Detection(.8f, FloatArray(2 * POINTS) { if (it % 2 == 0) 3f else 2f })
+    val found = frame.inPicture(hit)
+    check(found.score == .8f && found.points[0] == 6f && found.points[1] == 2f)
 }
