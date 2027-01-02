@@ -326,7 +326,7 @@ internal object Link : Host.Events {
                     .put("pauses", !Hub.staysAwake)
                     .put("places", Station.json(snapshot.places))
                     .apply {
-                        val asked = answers.search.requestStatus()
+                        val asked = AnswerPublication.readAnswer { request }
                         if (!asked.on && asked.end == AskedLook.End.NOT_YET) return@apply
                         val look = JSONObject().put("on", asked.on).put("seen", asked.seen)
                         put("look", look.put("ended", asked.end.word))

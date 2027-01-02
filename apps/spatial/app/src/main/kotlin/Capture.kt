@@ -1,6 +1,9 @@
 package io.github.haor.overlap
 
 import android.util.Log
+import io.github.haor.overlap.AnswerPublication.Companion.changeAnswer
+import io.github.haor.overlap.AnswerPublication.Companion.jobs
+import io.github.haor.overlap.AnswerPublication.Companion.readAnswer
 import io.github.haor.overlap.Foreground.visible
 import io.github.haor.overlap.Link.listed
 import io.github.haor.overlap.core.BackdropMemory
@@ -43,11 +46,11 @@ internal fun Hub.finishVisit(s: RetainedSweep, job: SurveyReview) {
                 val views = memory.around(it.known.bodies, fits.changes)
                 val rivals = memory.unlisted(it.known.bodies, held.sight.spotted, fits.changes)
                 if (views.all { group -> group.isEmpty() } && rivals.isEmpty()) it
-                else it.seeing(views, rivals = rivals).also(::keepRoom)
+                else it.seeing(views, rivals = rivals).also(this::keepRoom)
             }
         }
     if (original == null || prior == null) {
-        val result = job.review(source = held.sight) { archive.seen === held } ?: return
+        val result = job.review(source = held.sight) { jobs.sweep === held } ?: return
         // The list can still come. Its answer must use the lens of all pictures.
         withAnswer {
             if (job.current() && archive.seen === held) {
@@ -56,7 +59,7 @@ internal fun Hub.finishVisit(s: RetainedSweep, job: SurveyReview) {
                 // Reprojection can split a group below the number of views needed for a fit.
                 if (record?.complete == false) return
                 archive.reviewed(held, result.sight, record)
-                record?.let(::saveOffline)
+                record?.let(this::saveOffline)
             }
         }
         return
@@ -64,13 +67,13 @@ internal fun Hub.finishVisit(s: RetainedSweep, job: SurveyReview) {
     // lateAnswer only runs networks on retained crops. Never open a camera for a correction.
     fun refine(trial: Sightings): Progress? =
         try {
-            lateAnswer(kit, brain, original.list, trial) { job.current() && archive.seen === held }
+            lateAnswer(kit, brain, original.list, trial) { job.current() && jobs.sweep === held }
                 ?.takeIf { it.corrects(prior.known) }
         } catch (e: Exception) {
             Log.w(TAG, "closed survey fit", e)
             null
         }
-    val result = job.review(::refine) { archive.seen === held } ?: return
+    val result = job.review(::refine) { jobs.sweep === held } ?: return
     withAnswer {
         if (
             !job.current() || archive.seen !== held ||
@@ -106,7 +109,7 @@ internal fun Hub.solveRetained(
     list: List<Station>,
     retry: RetainedSweep,
 ) {
-    fun current() = retry === archive.seen && list === layout && room == world && currentRoom()
+    fun current() = retry === jobs.sweep && list === layout && room == world && currentRoom()
     if (!current() || !camerasMayOpen()) return
     var conflict: String? = null
     var rejection: Rejection? = null
@@ -176,7 +179,7 @@ internal fun Hub.lookAlone(world: String, list: List<Station>) {
             mayUseCamera()
     if (!wanted() || !camerasMayOpen()) return
     val begun = bootTime()
-    val attempt = synchronized(outgoing) { returns.attempt }
+    val attempt = readAnswer { this.attempt }
     note("looks for the stations by itself ($attempt)")
     // The user can look at one station now and at the other one much later.
     val sight = resume(world, start = null) ?: sightings()
@@ -185,7 +188,7 @@ internal fun Hub.lookAlone(world: String, list: List<Station>) {
         newMeasure(context, kit, brain, list, sight, quiet = true, wanted = ::wanted).use { m ->
             // Meanwhile one look at a known station cannot help.
             fun vain() =
-                sight.groups == 0 && bootTime() - begun > VAIN && archive.survey?.matches(layout) == true
+                sight.groups == 0 && bootTime() - begun > VAIN && jobs.room?.matches(layout) == true
             while (
                 wanted() && !m.ended && m.problem == null && bootTime() - begun < ALONE && !vain()
             ) {
@@ -205,7 +208,7 @@ internal fun Hub.lookAlone(world: String, list: List<Station>) {
         progress("idle")
         // Two places without an answer may disagree. One alone cannot.
         if (!done && sight.groups == 1) leave(world, sight, fromGuide = false)
-        synchronized(outgoing) {
+        withAnswer {
             if (world == room) returns.rest(bootTime())
         }
     }
@@ -452,7 +455,7 @@ fun Hub.answer(
                         surroundings.unlisted(it.bodies, p.spotted, fits.changes),
                     )
                 }
-                ?.let(::keepRoom)
+                ?.let(this::keepRoom)
         }
         if (capture.replacing && archive.survey == null) {
             // A complete fit may have no saved surroundings yet.

@@ -5,6 +5,8 @@ package io.github.haor.overlap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.haor.overlap.AnswerPublication.Companion.changeAnswer
+import io.github.haor.overlap.AnswerPublication.Companion.readAnswer
 import io.github.haor.overlap.Foreground.visible
 import io.github.haor.overlap.Link.listed
 import io.github.haor.overlap.Link.replies
@@ -25,29 +27,80 @@ import kotlin.math.abs
 private const val MIXED = .03
 private const val TURNED = PI / 180
 
-internal val answers = AnswerState()
-internal val fits = answers.fit
-internal val archive = answers.archive
-internal val capture = answers.capture
-internal val returns = answers.search
+/** Live queries for a caller that must wait for a pending change. */
+internal class AnswerRead(private val state: AnswerState) {
+    val tracker get() = state.fit.tracker
+    val recovered get() = state.fit.recovered
+    val survey get() = state.archive.survey
+    val sweep get() = state.archive.seen
+    val finishing get() = state.capture.finishing
+    val revisit get() = state.search.revisit
+    val requested get() = state.search.requested
+    val report get() = state.search.report
+    val attempt get() = state.search.attempt
+    val request get() = state.search.requestStatus()
+}
 
-/** All changes run under outgoing. Link can call back before the outer operation returns. */
-internal object AnswerPublication {
-    private var published by mutableStateOf(answers.view())
-    private var depth = 0
+/** Only worker signals and job identities can cross a display query or a camera session. */
+internal class AnswerJobs(private val state: AnswerState) {
+    val sweep get() = state.archive.seen
+    val unanswered get() = state.archive.unanswered
+    val room get() = state.archive.survey?.summary
+    val revisit get() = state.search.revisit
+    val lookout get() = state.search.lookout
+    val nextLook get() = state.search.nextLook
+    val seeking get() = state.search.seeking
+    val watching get() = state.search.watching
 
-    val current: AnswerView
-        get() = if (Thread.holdsLock(outgoing)) answers.view() else published
+    // These operations change worker flags only. The work itself must run outside outgoing.
+    fun reviewUnanswered(job: SurveyReview) = state.archive.reviewUnanswered(job)
+    fun shortLook(work: () -> Unit) = state.search.shortLook(work)
+    fun beginWatch(task: Revisit) = state.search.beginWatch(task)
+    fun endWatch(task: Revisit, failed: Boolean) = state.search.endWatch(task, failed)
+}
 
-    fun begin() {
-        requireOutgoing()
-        depth++
-    }
+/** The application state is reachable only on the receiver of a change. */
+internal class AnswerPublication private constructor() {
+    val answers = AnswerState()
+    val fits = answers.fit
+    val archive = answers.archive
+    val capture = answers.capture
+    val returns = answers.search
 
-    fun finish() {
-        if (--depth != 0) return
-        val next = answers.view()
-        if (next != published) published = next
+    companion object {
+        private val writer = AnswerPublication()
+        private val reader = AnswerRead(writer.answers)
+        val jobs = AnswerJobs(writer.answers)
+        private var published by mutableStateOf(writer.answers.view())
+        private var depth = 0
+
+        // Link can call back before the outer operation returns.
+        val current: AnswerView
+            get() = if (Thread.holdsLock(outgoing)) writer.answers.view() else published
+
+        @OptIn(ExperimentalContracts::class)
+        inline fun <T> readAnswer(work: AnswerRead.() -> T): T {
+            contract { callsInPlace(work, InvocationKind.EXACTLY_ONCE) }
+            return synchronized(outgoing) { reader.work() }
+        }
+
+        @OptIn(ExperimentalContracts::class)
+        inline fun <T> changeAnswer(work: AnswerPublication.() -> T): T {
+            contract { callsInPlace(work, InvocationKind.EXACTLY_ONCE) }
+            requireOutgoing()
+            depth++
+            try {
+                return writer.work()
+            } finally {
+                finish()
+            }
+        }
+
+        private fun finish() {
+            if (--depth != 0) return
+            val next = writer.answers.view()
+            if (next != published) published = next
+        }
     }
 }
 
@@ -55,25 +108,14 @@ internal val answerView
     get() = AnswerPublication.current
 
 @OptIn(ExperimentalContracts::class)
-internal inline fun <T> changeAnswer(work: () -> T): T {
-    contract { callsInPlace(work, InvocationKind.EXACTLY_ONCE) }
-    AnswerPublication.begin()
-    try {
-        return work()
-    } finally {
-        AnswerPublication.finish()
-    }
-}
-
-@OptIn(ExperimentalContracts::class)
-internal inline fun <T> withAnswer(work: () -> T): T {
+internal inline fun <T> withAnswer(work: AnswerPublication.() -> T): T {
     contract { callsInPlace(work, InvocationKind.EXACTLY_ONCE) }
     return synchronized(outgoing) { changeAnswer(work) }
 }
 
 // Before SteamVR starts, only a fresh observation of the remembered room can restore it.
 internal val recoveryList
-    get() = Link.session.forRecovery(archive.survey?.fit?.list)
+    get() = Link.session.forRecovery(answerView.room?.fit?.list)
 
 val Hub.remembersRoom: Boolean
     get() {
@@ -92,7 +134,7 @@ internal fun Hub.updateRecallStation(): Unit = changeAnswer {
 
 /** One outline alone brought the room back: its turn is not checked before another station is seen. */
 internal val Hub.approximate
-    get() = synchronized(outgoing) { answerView.approximate }
+    get() = readAnswer { answerView.approximate }
 
 internal val missing
     get() = answerView.usableFit == null
@@ -113,8 +155,7 @@ internal fun Hub.knownPlan(): Plan? =
 internal val Hub.windowPlaces
     get() = answerView.measurement.windowPlaces(Link.places)
 
-private fun replacing(): (Boolean) -> Unit {
-    requireOutgoing()
+private fun AnswerPublication.replacing(): (Boolean) -> Unit {
     val key = capture.queueWrite(Link::completedSweep) ?: return {}
     return { ok ->
         withAnswer {
@@ -125,7 +166,7 @@ private fun replacing(): (Boolean) -> Unit {
 
 // Do not let another capture take the result while its last write is pending.
 internal val finishingCapture
-    get() = synchronized(outgoing) { capture.finishing }
+    get() = readAnswer { finishing }
 
 /** An update of the system has ended the use of the last measurement, and there is no other yet. */
 internal val Hub.systemUpdated
@@ -155,8 +196,7 @@ internal val Hub.placingSweep
         it.measurement.fit == null && it.pictures?.placingIn(Link.session, room) == true
     }
 
-internal fun saveOffline(record: PendingSweep) {
-    requireOutgoing()
+internal fun AnswerPublication.saveOffline(record: PendingSweep) {
     archive.savingOffline()
     val written = replacing()
     Remembered.savePending(record, Visit.start) { ok ->
@@ -228,7 +268,7 @@ internal fun recheck(): Unit = changeAnswer {
     Link.changed(recheck = true)
 }
 
-internal fun Hub.renew(k: TrackedFit<Found>, rollback: Boolean = false) {
+internal fun Hub.renew(k: TrackedFit<Found>, rollback: Boolean = false) = changeAnswer {
     val count = maxOf(locked, k.first.count.done)
     Link.changed()
     install(
@@ -247,7 +287,7 @@ internal fun Hub.growAnswer(session: StationSession): Boolean = changeAnswer {
     return true
 }
 
-internal fun install(
+internal fun AnswerPublication.install(
     f: Found,
     k: TrackedFit<Found>?,
     crops: RetainedSweep?,
@@ -255,7 +295,6 @@ internal fun install(
     why: Tell,
     fromRecovery: Boolean = false,
 ) {
-    requireOutgoing()
     if (why == Tell.MEASURED) sinceFit.watched()
     answers.install(f, k, crops, count, why == Tell.MEASURED, fromRecovery)
     if (listed) Link.tell(f, why)
@@ -272,7 +311,7 @@ internal fun Hub.discardFit(at: Double?, sleep: Boolean, gapAt: Double?) = chang
 /** Waits for a return in progress. Its published view is too old to decide on a new measurement. */
 internal val Hub.relyingOnMap
     get() =
-        synchronized(outgoing) {
+        readAnswer {
             answerView.let { it.byMap || it.pictures?.reliesOnMap(room) == true }
         }
 
@@ -299,7 +338,7 @@ internal fun Hub.resumeFit(): Unit = changeAnswer {
     restoreAfterSleep(old.saved.copy(fit = back), k)
 }
 
-internal fun Hub.restoreAfterSleep(saved: Measurement, k: TrackedFit<Found>) {
+internal fun Hub.restoreAfterSleep(saved: Measurement, k: TrackedFit<Found>) = changeAnswer {
     val back = checkNotNull(saved.fit)
     answers.restoreAfterSleep(saved, k)
     Link.changed(recheck = true)
@@ -310,14 +349,12 @@ internal fun Hub.restoreAfterSleep(saved: Measurement, k: TrackedFit<Found>) {
     note("same map after sleep, keeping the stations until the next sighting")
 }
 
-internal fun clearMeasurement(retry: RetainedSweep? = null) {
-    requireOutgoing()
+internal fun AnswerPublication.clearMeasurement(retry: RetainedSweep? = null) {
     answers.clear(retry, ::bootTime)
 }
 
 /** After the start the stored room changes only here. The next start must not read another one. */
-internal fun keepRoom(next: Survey?) {
-    requireOutgoing()
+internal fun AnswerPublication.keepRoom(next: Survey?) {
     archive.keepRoom(next)
     if (next == null) Remembered.forget() else Remembered.save(next, Visit.start, replacing())
 }
@@ -326,7 +363,7 @@ internal fun keepRoom(next: Survey?) {
 internal fun Hub.afterVisit(job: SurveyReview) = withAnswer { archive.queueReview(job) }
 
 internal fun Hub.housingFor(list: List<Station>) =
-    synchronized(outgoing) { archive.survey?.housingFor(list) }
+    readAnswer { survey?.housingFor(list) }
 
 /** The room of the last time. A measurement of today is better. */
 internal fun Hub.remember() =
@@ -353,8 +390,7 @@ internal val Hub.recalling
 internal val Hub.roomBusy
     get() = cameraTurns.asked || inRoom && !recallRoom && !placingSweep
 
-internal fun Hub.releasePrevious() {
-    requireOutgoing()
+internal fun Hub.releasePrevious(): Unit = changeAnswer {
     val old = answers.closeCapture(room, ::bootTime) ?: return
     capture.preservingInterruption {
         val withdraw = found != null

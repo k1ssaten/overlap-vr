@@ -1,5 +1,7 @@
 package io.github.haor.overlap
 
+import io.github.haor.overlap.AnswerPublication.Companion.changeAnswer
+import io.github.haor.overlap.AnswerPublication.Companion.readAnswer
 import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.Rig
@@ -15,6 +17,7 @@ internal fun answerPublication() {
     val empty = answerView
     // Whether to measure again is a decision. It waits until a return in progress has ended.
     val decisions = mutableListOf<CompletableFuture<Boolean>>()
+    val lockedRead: CompletableFuture<Found?>
     fun linkRead() {
         check(Hub.found === fit && Hub.locked == 2 && Hub.usableFit === fit)
         check(Hub.windowPlaces == places && Hub.saved == true)
@@ -24,6 +27,7 @@ internal fun answerPublication() {
         check(Hub.found == null && Hub.locked == 2)
         changeAnswer { fits.install(fit, null, 2, measured = true, samePictures = true) }
         linkRead()
+        readAnswer { check(Thread.holdsLock(outgoing) && Hub.found === fit) }
         answers.archive.systemChanged()
         check(Hub.systemUpdated)
         answers.archive.savingOffline()
@@ -38,12 +42,19 @@ internal fun answerPublication() {
         answers.archive.lostPlacement()
         val other = CompletableFuture.supplyAsync { answerView }
         check(other.get(5, TimeUnit.SECONDS) === empty)
+        lockedRead = CompletableFuture.supplyAsync {
+            readAnswer {
+                check(Thread.holdsLock(outgoing))
+                Hub.found
+            }
+        }
         decisions += CompletableFuture.supplyAsync { Hub.relyingOnMap }
         decisions += CompletableFuture.supplyAsync { Hub.approximate }
-        for (d in decisions)
+        for (d in decisions + lockedRead)
             check(runCatching { d.get(50, TimeUnit.MILLISECONDS) }.exceptionOrNull() is TimeoutException)
     }
     linkRead()
+    check(lockedRead.get(5, TimeUnit.SECONDS) === fit)
     for (d in decisions) check(!d.get(5, TimeUnit.SECONDS))
     val published = answerView
     withAnswer { fits.keepPlaces(places.toList(), 4.0) }

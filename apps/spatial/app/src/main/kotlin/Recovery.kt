@@ -1,5 +1,8 @@
 package io.github.haor.overlap
 
+import io.github.haor.overlap.AnswerPublication.Companion.changeAnswer
+import io.github.haor.overlap.AnswerPublication.Companion.jobs
+import io.github.haor.overlap.AnswerPublication.Companion.readAnswer
 import io.github.haor.overlap.Link.replies
 import io.github.haor.overlap.core.Backdrops
 import io.github.haor.overlap.core.Lookout
@@ -25,9 +28,9 @@ internal fun Hub.watch(world: String, task: Revisit, log: ReturnLog) {
 
             // A list that has come late can place the saved pictures without any camera.
             private fun open() =
-                returns.lookout.holds(bootTime(), missing) &&
+                jobs.lookout.holds(bootTime(), missing) &&
                     owns(world, task) &&
-                    archive.seen?.retry(Link.session, world, usableFit, replies.fits && !rechecking) != true
+                    jobs.sweep?.retry(Link.session, world, usableFit, replies.fits && !rechecking) != true
 
             override fun awake() = alive && epoch == began && room == world && mayUseCamera()
 
@@ -36,7 +39,7 @@ internal fun Hub.watch(world: String, task: Revisit, log: ReturnLog) {
                     mayRecall &&
                     !Updates.pauseRecall &&
                     awake() &&
-                    synchronized(outgoing) { open() }
+                    readAnswer { open() }
 
             override fun begins() {
                 shown = true
@@ -54,7 +57,7 @@ internal fun Hub.watch(world: String, task: Revisit, log: ReturnLog) {
             }
 
             override fun missed(pictures: Int, met: Boolean, body: Boolean) =
-                synchronized(outgoing) {
+                withAnswer {
                     if (returns.revisit === task) task.missed(bootTime(), pictures, met, body)
                 }
 
@@ -65,14 +68,14 @@ internal fun Hub.watch(world: String, task: Revisit, log: ReturnLog) {
     if (!owner.wanted()) return
     var problem: String? = null
     try {
-        returns.beginWatch(task)
+        jobs.beginWatch(task)
         val look =
             HeldLook(
                 context,
                 kit,
                 brain,
                 track,
-                returns.lookout,
+                jobs.lookout,
                 task.trigger,
                 task.search,
                 wallSurvey = task.survey.takeUnless { task.byMap },
@@ -107,13 +110,13 @@ internal fun Hub.watch(world: String, task: Revisit, log: ReturnLog) {
         if (e !is InterruptedException) problem = "$e"
         throw e
     } finally {
-        returns.endWatch(task, problem != null)
+        jobs.endWatch(task, problem != null)
         recallSight = null
         if (owner.shown) {
-            synchronized(outgoing) { returns.tried(bootTime()) }
+            withAnswer { returns.tried(bootTime()) }
             if (first == null) progress("idle")
         }
-        if (!returns.lookout.lasts(bootTime())) note("recall: short looks from now on")
+        if (!jobs.lookout.lasts(bootTime())) note("recall: short looks from now on")
     }
 }
 
@@ -130,12 +133,12 @@ internal fun Hub.recover(
             mayRecall &&
             (manual || !Updates.pauseRecall) &&
             room == world &&
-            returns.revisit === task &&
+            jobs.revisit === task &&
             mayUseCamera()
     if (!wanted() || !camerasMayOpen()) return
     if (task.search.result == null) brain.hold()
     var probes = true
-    synchronized(outgoing) {
+    withAnswer {
         if (returns.revisit !== task) return
         probes = task.trigger.attempted(pose)
         if (task.firstAllowed.isNaN()) task.firstAllowed = bootTime()
@@ -212,14 +215,14 @@ internal fun Hub.recover(
         }
     } finally {
         recallSight = null
-        synchronized(outgoing) { returns.tried(bootTime()) }
+        withAnswer { returns.tried(bootTime()) }
         if (first == null) progress("idle")
     }
 }
 
 /** False: another search, a change of world or of the list has overtaken this one. */
 internal fun Hub.owns(world: String, task: Revisit) =
-    returns.revisit === task &&
+    jobs.revisit === task &&
         !roomBusy &&
         recoveryList.size >= 2 &&
         currentRoom() &&
@@ -237,8 +240,7 @@ internal fun Hub.conclude(
     manual: Boolean,
     begun: Double,
     log: ReturnLog?,
-) {
-    requireOutgoing()
+): Unit = changeAnswer {
     val position = head ?: return
     val result = search.result
     if (search.conflict) {
@@ -284,7 +286,7 @@ internal fun Hub.conclude(
             if (!task.pairOnly && (task.search.canPlace || task.checkingRoom))
                 search.extended(frameSince) { note(it) }
             else null
-        task.survey.updated(result, mapFrame?.stationary, views)?.let(::keepRoom)
+        task.survey.updated(result, mapFrame?.stationary, views)?.let(this::keepRoom)
     }
     if (
         !result.byRoom &&

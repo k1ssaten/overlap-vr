@@ -1,5 +1,8 @@
 package io.github.haor.overlap
 
+import io.github.haor.overlap.AnswerPublication.Companion.changeAnswer
+import io.github.haor.overlap.AnswerPublication.Companion.jobs
+import io.github.haor.overlap.AnswerPublication.Companion.readAnswer
 import io.github.haor.overlap.Foreground.visible
 import io.github.haor.overlap.Link.listed
 import io.github.haor.overlap.Link.replies
@@ -20,9 +23,9 @@ import io.github.haor.overlap.core.turnOf
 
 /** Where the stations of the known room are now, also one that no picture has shown yet. */
 internal fun Hub.knownBodies(): List<Target> =
-    synchronized(outgoing) {
-        val k = fits.tracker ?: return emptyList()
-        val shape = k.first.bodies.firstOrNull()?.shape ?: archive.survey?.known?.shape
+    readAnswer {
+        val k = tracker ?: return emptyList()
+        val shape = k.first.bodies.firstOrNull()?.shape ?: survey?.known?.shape
         // One outline alone does not tell the direction well enough to draw the other station.
         if (k.provisional || k.first.others.isNotEmpty()) k.first.bodies
         else k.indices.map { Target(k.keep.body(it), 1.0, true, shape) }
@@ -30,15 +33,15 @@ internal fun Hub.knownBodies(): List<Target> =
 
 /** A new survey can use an undisputed placement as a check, never a recovered or stale one. */
 internal fun Hub.referenceFor(world: String, list: List<Station>, eye: DoubleArray): Standing? =
-    synchronized(outgoing) {
-        val k = fits.tracker ?: return null
+    readAnswer {
+        val k = tracker ?: return null
         val old = answerView.measurement.fit ?: return null
         if (
             room != world ||
                 old.room != world ||
                 old.uncertain ||
                 !old.canCheck(list) ||
-                fits.recovered ||
+                recovered ||
                 k.provisional ||
                 k.checking ||
                 !k.keep.exact ||
@@ -54,13 +57,13 @@ internal fun Hub.inspectStation(
     k: TrackedFit<Found>,
     look: StationLooks.Look,
 ) {
-    returns.shortLook {
+    jobs.shortLook {
         inspect(look) {
             !inRoom && pc != null && !Updates.pauseRecall && say == "aligned" &&
                 Link.session === session && room == world &&
-                synchronized(outgoing) {
-                    fits.tracker === k && found === look.fit &&
-                        returns.revisit == null && !returns.requested && currentRoom()
+                readAnswer {
+                    tracker === k && found === look.fit &&
+                        revisit == null && !requested && currentRoom()
                 } && (visible || !inView(k))
         }
     }
@@ -68,16 +71,15 @@ internal fun Hub.inspectStation(
 
 // A second body must go through the joint solve, even when the precise network alone
 // would already see the edge of its predicted outline.
-private fun TrackedFit<Found>.forLook(): Map<Int, Move> {
-    requireOutgoing()
-    val station = returns.revisit?.search?.result?.best?.stations?.singleOrNull()
-    return due(if (station != null) station..station else indices, ::bootTime)
+private fun AnswerRead.forLook(k: TrackedFit<Found>): Map<Int, Move> {
+    val station = revisit?.search?.result?.best?.stations?.singleOrNull()
+    return k.due(if (station != null) station..station else k.indices, ::bootTime)
 }
 
 internal fun Hub.inView(k: TrackedFit<Found>): Boolean {
     val pose = track.now() ?: return false
     if (!calm(pose)) return false
-    return synchronized(outgoing) { k.forLook() }.any { k.glance.shows(pose, it.value) }
+    return readAnswer { forLook(k) }.any { k.glance.shows(pose, it.value) }
 }
 
 /** Use a short look at known stations to correct drift during play. */
@@ -88,32 +90,32 @@ internal fun Hub.glance(world: String, k: TrackedFit<Found>) {
     val memory: Survey?
     val learn: Set<Int>
     val bodies =
-        synchronized(outgoing) {
-            if (fits.tracker !== k) return
+        readAnswer {
+            if (tracker !== k) return
             epoch = keep.epoch
             reach = keep.reach
             // A room placement can be refined by DriftTracker before the finder gets its turn.
             memory =
-                archive.survey.takeIf {
-                    returns.revisit?.search?.result == null || returns.revisit?.checkingRoom == true
+                survey.takeIf {
+                    revisit?.search?.result == null || revisit?.checkingRoom == true
                 }
             learn =
                 if (
-                    returns.revisit == null &&
+                    revisit == null &&
                         !k.provisional &&
                         !k.checking &&
                         (k.first === memory?.fit || k.first.others.isEmpty())
                 )
                     keep.canLearn(bootTime())
                 else emptySet()
-            k.forLook()
+            forLook(k)
         }
     val go = {
         alive &&
             !visible &&
             listed &&
             room == world &&
-            synchronized(outgoing) { fits.tracker === k && keep.epoch == epoch } &&
+            readAnswer { tracker === k && keep.epoch == epoch } &&
             mayUseCamera()
     }
     val reference = memory?.let { k.glance.against(it.known, it.backdrops, learn) }
@@ -126,7 +128,7 @@ internal fun Hub.glance(world: String, k: TrackedFit<Found>) {
             if (e is InterruptedException && !go()) return
             note("no look at the stations: $e")
             if (e is NoUnit || e is NoOutput) {
-                synchronized(outgoing) {
+                withAnswer {
                     if (fits.tracker === k && keep.epoch == epoch) keep.unavailable(bootTime())
                 }
                 return
@@ -216,7 +218,7 @@ internal fun Hub.glance(world: String, k: TrackedFit<Found>) {
  * The PC gets it once more, as the end of this visit. Only the lens of this visit is learned, see
  * [afterVisit].
  */
-internal fun Hub.staysWith(next: Found, p: Progress): Boolean {
+internal fun Hub.staysWith(next: Found, p: Progress): Boolean = changeAnswer {
     val k = fits.tracker ?: return false
     val old = answerView.measurement.fit ?: return false
     val eye = head ?: return false
@@ -254,8 +256,8 @@ private fun Found.standing(sd: Double) =
 
 /** After an answer the user can look for a few more seconds. A weaker one must not replace it. */
 internal fun Hub.improvedBy(p: Progress) =
-    synchronized(outgoing) {
-        archive.survey?.takeIf { it.fit === answerView.measurement.fit }
+    readAnswer {
+        survey?.takeIf { it.fit === answerView.measurement.fit }
             ?.let { p.corrects(it.known) } != false
     }
 
@@ -268,7 +270,7 @@ internal class Estimate(
 
 internal fun Hub.estimate(): Estimate? {
     requireOutgoing()
-    val k = fits.tracker?.keep ?: return null
+    val k = readAnswer { tracker?.keep } ?: return null
     val position = head ?: return null
     val t = bootTime()
     return Estimate(k.estimate(t, position), k.surveySD, t - k.seen, k.accuracy(t, position))
@@ -277,5 +279,5 @@ internal fun Hub.estimate(): Estimate? {
 /** The names of the stations that a look would help most with, see [DriftTracker.unseen]. */
 internal fun Hub.unseen(): List<String> {
     requireOutgoing()
-    return fits.tracker?.let { it.first.namesAt(it.unseen) }.orEmpty()
+    return readAnswer { tracker?.let { it.first.namesAt(it.unseen) }.orEmpty() }
 }
