@@ -366,6 +366,14 @@ private fun afterTwoSleeps(first: Seen, opposite: Pose) {
     }
     val result = checkNotNull(recall.result)
     check(result.byRoom)
+    val survey =
+        Survey(Found("home", emptyList(), at = .0), known, .0, 1.5, saved.surroundings.around(mounts))
+    val revisit = Revisit(survey, false, recall)
+    check(revisit.checkingRoom && revisit.search.result === result)
+    // The room can only be refined by a fresh look, never by the same wall again.
+    check(survey.updated(result, Move.NONE) == null)
+    val next = revisit.search.resume()
+    check(next.result == null && !next.canPlace && revisit.checkingRoom)
     lateStations(result)
     val back = recall.placed(result)
     for (i in mounts.indices) {

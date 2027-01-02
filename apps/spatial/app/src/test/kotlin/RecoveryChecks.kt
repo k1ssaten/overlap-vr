@@ -646,8 +646,23 @@ private fun cancelledMeasurement(room: Survey) {
     // Closing the card and the disk callback can run in either order.
     val writing = last.copy(closed = true, writes = 1)
     check(writing.restore(original.room, 14.0) == null)
+    val earlier = writing.copy(writes = 2)
+    check(earlier.capture === writing.capture && earlier.restore(original.room, 14.0) == null)
+    val withdrawn =
+        last.copy(
+            capture = Any(),
+            result = Measurement(),
+            pictures = null,
+            tracker = null,
+            remembered = null,
+            closed = true,
+        )
+    check(withdrawn.restore(original.room, 14.0) == null)
     val failed = writing.copy(writes = 0)
     check(failed.restore(original.room, 15.0)?.result?.fit === original)
     check(failed.restore("elsewhere", 15.0)?.remembered === room)
     check(failed.restore("elsewhere", 15.0)?.result?.fit == null)
+    val readLate = withdrawn.copy(remembered = room)
+    check(readLate.restore("elsewhere", 15.0)?.remembered === room)
+    check(readLate.capture !== earlier.capture)
 }

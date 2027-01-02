@@ -85,6 +85,7 @@ internal fun waitingChecks() {
     check(measured.updated(later.take(1) + Spotted(list[1].at.p, 8.2, .44, 9.0)) == null)
     val live = StationSession().received(list)
     val first = Seen("before", sight, offline = snapshot)
+    retryLifetime(first, live)
     poseGap(first, live)
     offlineSleep(first, live)
     val interrupted = first.afterSolve(list, 60.0, completed = false, rejection = null, null)
@@ -201,6 +202,32 @@ internal fun waitingChecks() {
     }
 }
 
+/** A request must not cancel a solve. A new owner of the pictures starts a fresh attempt. */
+private fun retryLifetime(first: Seen, live: StationSession) {
+    val list = live.live
+    val fresh = live.ended().received(list.toList())
+    val source = first.copy(tried = list)
+    val fit = Found(first.room, list, list = list, at = .0)
+    fun needsRequest(s: Seen) = s.retry(fresh, "awake", fit.moved("awake", Move.NONE))
+    val foreign = checkNotNull(source.afterWorldChange()).copy(tried = list)
+    check(!needsRequest(foreign))
+    check(foreign.afterSolve(fresh.live, 2.0, false, null, null) === foreign)
+    foreign.request()
+    check(needsRequest(foreign) && !foreign.due(fresh.live, 2.5))
+    val job =
+        ClosedSurvey(SurveyVisit("awake", 1), LensSurvey(first.sight), first.sight, {}, { true }) {
+            null
+        }
+    val queued = foreign.copy(pending = job)
+    check(queued.due(fresh.live, 2.5) && !needsRequest(queued))
+    queued.afterSolve(fresh.live, 3.0, false, null, null)
+    queued.request()
+    val taken = queued.copy(pending = null)
+    check(taken.due(fresh.live, 3.5) && !needsRequest(taken))
+    check(foreign.afterSolve(list, 3.0, true, null, null).due(fresh.live, 3.0))
+    check(!live.ended().needsSolve(null) && fresh.needsSolve(list))
+}
+
 /** The PC list and the fresh map can arrive in either order after Finish. */
 private fun offlineSleep(first: Seen, live: StationSession) {
     val list = live.live
@@ -254,7 +281,13 @@ private fun offlineSleep(first: Seen, live: StationSession) {
                 wake.pose(now)
                 val map = if (twice && round == 0) still else comparison
                 tracking.pose(now, map = map.takeIf { i == 7 })
+                val before = sweep
+                if (i == 7) {
+                    sweep.afterSolve(list, now, false, null, null)
+                    sweep.request()
+                }
                 sweep = sweep.afterSleep(world, now, wake, tracking)
+                if (i == 7) check(sweep.due(list, now) == (sweep !== before))
                 check(!wake.mayOpen(now))
                 if (i < 7) check(!sweep.reliesOnMap(world))
                 check(sweep.needsPlacement(world) && sweep.retry(live, world))
@@ -265,7 +298,10 @@ private fun offlineSleep(first: Seen, live: StationSession) {
         val k = sweep.onMap(current, full, now, head, tracking) ?: return false
         check(sweep.onMap(fit, full, now, head, tracking) == null)
         check(k.checking && k.byMap && k.keep.seen == 10.0)
-        check(sweep.withoutMap().onMap(current, full, now, head, tracking) == null)
+        sweep.afterSolve(list, now, false, null, null)
+        check(!sweep.due(list, now))
+        val without = sweep.withoutMap()
+        check(without.due(list, now) && without.onMap(current, full, now, head, tracking) == null)
         check(sweep.afterWorldChange(world)!!.onMap(current, full, now, head, tracking) == null)
         val placed = sweep.copy(tried = list, placing = true).placed(live, now)
         check(!placed.reliesOnMap(world))
