@@ -34,7 +34,7 @@ internal fun sweepArchiveChecks() {
     check(!archive.savedOffline(record, SweepStorage.FAILED))
     archive.keepRoom(room)
     check(state.view().room?.matches(mounts) == true)
-    val recent = Seen("home", sight, until = 120.0)
+    val recent = RetainedSweep("home", sight, until = 120.0)
     state.install(room.fit, null, recent, 2, measured = true)
     archive.expire { 119.9 }
     check(archive.seen === recent)

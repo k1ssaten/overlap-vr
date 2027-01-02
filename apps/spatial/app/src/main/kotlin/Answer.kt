@@ -11,8 +11,8 @@ import io.github.haor.overlap.core.BackdropMemory
 import io.github.haor.overlap.core.Backdrops
 import io.github.haor.overlap.core.Cue
 import io.github.haor.overlap.core.Guide
-import io.github.haor.overlap.core.Keep
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.DriftTracker
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Leap
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.NoOutput
@@ -333,7 +333,7 @@ internal fun recheck(): Unit = changeAnswer {
     Link.changed(recheck = true)
 }
 
-private fun Hub.renew(k: Kept<Found>, rollback: Boolean = false) {
+private fun Hub.renew(k: TrackedFit<Found>, rollback: Boolean = false) {
     val count = maxOf(locked, k.first.count.done)
     Link.changed()
     install(
@@ -354,8 +354,8 @@ internal fun Hub.growAnswer(session: StationSession): Boolean = changeAnswer {
 
 private fun install(
     f: Found,
-    k: Kept<Found>?,
-    crops: Seen?,
+    k: TrackedFit<Found>?,
+    crops: RetainedSweep?,
     count: Int,
     why: Tell,
     fromRecovery: Boolean = false,
@@ -400,7 +400,7 @@ internal fun Hub.resumeFit(): Unit = changeAnswer {
     restoreAfterSleep(old.saved.copy(fit = back), k)
 }
 
-private fun Hub.restoreAfterSleep(saved: Measurement, k: Kept<Found>) {
+private fun Hub.restoreAfterSleep(saved: Measurement, k: TrackedFit<Found>) {
     val back = checkNotNull(saved.fit)
     answers.restoreAfterSleep(saved, k)
     Link.changed(recheck = true)
@@ -411,7 +411,7 @@ private fun Hub.restoreAfterSleep(saved: Measurement, k: Kept<Found>) {
     note("same map after sleep, keeping the stations until the next sighting")
 }
 
-private fun clearMeasurement(retry: Seen? = null) {
+private fun clearMeasurement(retry: RetainedSweep? = null) {
     requireOutgoing()
     answers.clear(retry, ::bootTime)
 }
@@ -449,9 +449,9 @@ internal fun Hub.referenceFor(world: String, list: List<Station>, eye: DoubleArr
         old.standing(k.keep.error(bootTime(), eye))
     }
 
-private fun Hub.finishVisit(s: Seen, job: SurveyReview) {
+private fun Hub.finishVisit(s: RetainedSweep, job: SurveyReview) {
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
-    val held: Seen
+    val held: RetainedSweep
     val original =
         withAnswer {
             held = archive.beginReview(s) ?: return
@@ -504,7 +504,7 @@ private fun Hub.finishVisit(s: Seen, job: SurveyReview) {
             val known = ready.known
             val position = head ?: return
             if (!fit.fits(layout.ifEmpty { Play.layout })) return
-            val tracker = Kept(fit, known, original.at, position, tracking = sinceFit)
+            val tracker = TrackedFit(fit, known, original.at, position, tracking = sinceFit)
             val oldTracker = kept?.keep ?: return
             val now = bootTime()
             if (!tracker.keep.estimate(now, position).canReplace(oldTracker.estimate(now, position)))
@@ -561,7 +561,7 @@ private val Hub.roomBusy
     get() = cameraTurns.asked || inRoom && !recallRoom && !placingSweep
 
 /** What needs no user: the answer for a list that came late, and a look after a sleep. */
-internal fun Hub.mind() {
+internal fun Hub.scheduleBackgroundWork() {
     followReturn()
     withAnswer {
         updateRecallStation()
@@ -575,11 +575,11 @@ internal fun Hub.mind() {
     }
     val held = seen
     held?.pending?.let { job ->
-        help { finishVisit(held, job) }
+        tryStartHelper { finishVisit(held, job) }
         return
     }
     archive.unanswered?.let { job ->
-        help { archive.reviewUnanswered(job) }
+        tryStartHelper { archive.reviewUnanswered(job) }
         return
     }
     if (pc != null && !mayRecall) return
@@ -621,7 +621,7 @@ internal fun Hub.mind() {
                     bootTime() > returns.nextLook &&
                     camerasMayOpen()
             )
-                help { counted(synchronized(outgoing) { report }) { lookAlone(world, list) } }
+                tryStartHelper { counted(synchronized(outgoing) { report }) { lookAlone(world, list) } }
         } else if (
             !visible &&
                 (k.byMap ||
@@ -631,13 +631,13 @@ internal fun Hub.mind() {
                     say == "glance" ||
                     say == "remeasure") && inView(k) && camerasMayOpen()
         )
-            help { returns.shortLook { glance(world, k) } }
+            tryStartHelper { returns.shortLook { glance(world, k) } }
         else if (session.guide.size > 2 && !Updates.pauseRecall && say == "aligned") {
             val look = synchronized(outgoing) {
                 if (revisit != null || returns.requested || kept !== k) return
                 Link.looks.plan(k, found ?: return, session, track.now(), bootTime())
             } ?: return
-            if (Cost.heat()?.let { it < 3 } == true && camerasMayOpen()) help {
+            if (Cost.heat()?.let { it < 3 } == true && camerasMayOpen()) tryStartHelper {
                 returns.shortLook {
                     inspect(look) {
                         !inRoom && pc != null && !Updates.pauseRecall && say == "aligned" &&
@@ -654,9 +654,9 @@ internal fun Hub.mind() {
     if (retry != null) {
         synchronized(outgoing) { if (!retry.due(list, bootTime())) return }
         if (!camerasMayOpen()) return
-        help {
+        tryStartHelper {
             fun current() = retry === seen && list === layout && room == world && currentRoom()
-            if (!current() || !camerasMayOpen()) return@help
+            if (!current() || !camerasMayOpen()) return@tryStartHelper
             var conflict: String? = null
             var rejection: Rejection? = null
             var completed = false
@@ -672,9 +672,9 @@ internal fun Hub.mind() {
                     )
                 if (!current()) {
                     note("late answer cancelled: pictures, list or room changed")
-                    return@help
+                    return@tryStartHelper
                 }
-                if (p == null && rejection == null) return@help
+                if (p == null && rejection == null) return@tryStartHelper
                 completed = true
                 val bad = retry.sight.conflictingStation(layoutOf(list))
                 if (bad != null && (p == null || retry.sight.misplaced(p) != bad)) {
@@ -683,7 +683,7 @@ internal fun Hub.mind() {
                         conflict = list[bad].id
                         note("the retained sweep disagrees with listed station ${bad + 1}")
                     }
-                    return@help
+                    return@tryStartHelper
                 }
                 if (p != null) {
                     if (!p.trackable || p.known?.exact == false) {
@@ -721,26 +721,26 @@ internal fun Hub.mind() {
             bootTime() > returns.nextLook &&
             camerasMayOpen()
     ) {
-        help { counted(synchronized(outgoing) { report }) { lookAlone(world, list) } }
+        tryStartHelper { counted(synchronized(outgoing) { report }) { lookAlone(world, list) } }
     }
 }
 
 // A second body must go through the joint solve, even when the precise network alone
 // would already see the edge of its predicted outline.
-private fun Kept<Found>.forLook(): Map<Int, Move> {
+private fun TrackedFit<Found>.forLook(): Map<Int, Move> {
     requireOutgoing()
     val station = revisit?.search?.result?.best?.stations?.singleOrNull()
     return due(if (station != null) station..station else indices, ::bootTime)
 }
 
-private fun Hub.inView(k: Kept<Found>): Boolean {
+private fun Hub.inView(k: TrackedFit<Found>): Boolean {
     val pose = track.now() ?: return false
     if (!calm(pose)) return false
     return synchronized(outgoing) { k.forLook() }.any { k.glance.shows(pose, it.value) }
 }
 
 /** Use a short look at known stations to correct drift during play. */
-private fun Hub.glance(world: String, k: Kept<Found>) {
+private fun Hub.glance(world: String, k: TrackedFit<Found>) {
     val keep = k.keep
     val epoch: Int
     val reach: Double
@@ -751,7 +751,7 @@ private fun Hub.glance(world: String, k: Kept<Found>) {
             if (kept !== k) return
             epoch = keep.epoch
             reach = keep.reach
-            // A room placement can be refined by Keep before the finder gets its turn.
+            // A room placement can be refined by DriftTracker before the finder gets its turn.
             memory =
                 survey.takeIf { revisit?.search?.result == null || revisit?.checkingRoom == true }
             learn =
@@ -812,7 +812,7 @@ private fun Hub.glance(world: String, k: Kept<Found>) {
                 survey === memory &&
                 revisit == null &&
                 !outcome.uncertain &&
-                (word == Keep.Word.SAME || word == Keep.Word.SLIPPED)
+                (word == DriftTracker.Word.SAME || word == DriftTracker.Word.SLIPPED)
         ) {
             reference?.extended(keep)?.let { keepRoom(memory.seeing(it)) }
         }
@@ -838,7 +838,7 @@ private fun Hub.glance(world: String, k: Kept<Found>) {
         note(
             "kept: $word%s, error %.0f mm, next in %.0f s; bg=$background; ${looked?.text.orEmpty()}"
                 .format(
-                    if (word != Keep.Word.SLIPPED) ""
+                    if (word != DriftTracker.Word.SLIPPED) ""
                     else " by %.0f mm %.2f deg".format(1e3 * keep.shift, degrees(keep.turn)),
                     1e3 * outcome.sd,
                     keep.next - bootTime(),
@@ -878,7 +878,7 @@ fun Hub.correcting() =
         found == null && seen != null && listed && layout.size >= 2 && !tried(room)
     }
 
-private fun Hub.help(work: () -> Unit) {
+private fun Hub.tryStartHelper(work: () -> Unit) {
     if (!cameraTurns.look()) return
     Thread(
             {
@@ -1175,9 +1175,9 @@ fun Hub.answer(
             return true
         }
         if (held == null && staysWith(f, p)) return true
-        val k = head?.let { p0 -> known?.let { Kept(f, it, bootTime(), p0, tracking = sinceFit) } }
+        val k = head?.let { p0 -> known?.let { TrackedFit(f, it, bootTime(), p0, tracking = sinceFit) } }
         val crops =
-            Seen(
+            RetainedSweep(
                 world,
                 sight,
                 deadline,
@@ -1283,7 +1283,7 @@ internal val Hub.usableFit
     get() = answerView.usableFit
 
 internal class Estimate(
-    val error: Keep.Estimate,
+    val error: DriftTracker.Estimate,
     val surveySD: Double,
     val age: Double,
     val accuracy: Accuracy?,
@@ -1297,7 +1297,7 @@ internal fun Hub.estimate(): Estimate? {
     return Estimate(k.estimate(t, position), k.surveySD, t - k.seen, k.accuracy(t, position))
 }
 
-/** The names of the stations that a look would help most with, see [Keep.unseen]. */
+/** The names of the stations that a look would help most with, see [DriftTracker.unseen]. */
 internal fun Hub.unseen(): List<String> {
     requireOutgoing()
     return kept?.let { it.first.namesAt(it.unseen) }.orEmpty()
@@ -1330,8 +1330,8 @@ private fun mappedStation(pose: Pose) =
     synchronized(outgoing) { kept?.takeIf { it.byMap && !it.keep.lost }?.shows(pose) }
 
 /**
- * While waiting for the other station the first one can still get normal Keep checks. The same
- * holds after a gap: Keep looks where the stations were, this looks wherever they are now.
+ * While waiting for the other station the first one can still get normal DriftTracker checks. The same
+ * holds after a gap: DriftTracker looks where the stations were, this looks wherever they are now.
  */
 private fun Hub.recall(world: String, list: List<Station>): Boolean {
     val manual: Boolean
@@ -1346,10 +1346,10 @@ private fun Hub.recall(world: String, list: List<Station>): Boolean {
             waiting =
                 gone || kept?.checking == true || kept?.provisional == true ||
                     kept?.keep?.needsRecall == true
-            // Keep was faster.
+            // DriftTracker was faster.
             if (!waiting && revisit?.search?.result == null) returns.end()
             manual = waiting && returns.due(bootTime())
-            // Let Keep check a known station even while automatic room searches rest.
+            // Let DriftTracker check a known station even while automatic room searches rest.
             if (!manual && Updates.pauseRecall) return false
             if (!waiting && revisit == null) return false
             if (revisit == null && !full.matches(list)) return false
@@ -1371,7 +1371,7 @@ private fun Hub.recall(world: String, list: List<Station>): Boolean {
                 cameraReady() &&
                 !lost
         ) {
-            help { counted(log) { watch(world, task, log) } }
+            tryStartHelper { counted(log) { watch(world, task, log) } }
             return true
         }
     }
@@ -1397,7 +1397,7 @@ private fun Hub.recall(world: String, list: List<Station>): Boolean {
     }
     val pose = track.now() ?: return true
     if (task.trigger.due(pose, manual, task.search, ::camerasMayOpen)) {
-        // Repeated weak outlines may never identify a station. Give Keep its normal check
+        // Repeated weak outlines may never identify a station. Give DriftTracker its normal check
         // instead of spending another finder session on the same mount.
         if (task.byMap && !manual && failed && listed && !visible && !inRoom) {
             val k = synchronized(outgoing) { kept } ?: return true
@@ -1408,7 +1408,7 @@ private fun Hub.recall(world: String, list: List<Station>): Boolean {
             }
         }
         val log = synchronized(outgoing) { report }
-        help { counted(log) { recover(world, task, pose, manual, log) } }
+        tryStartHelper { counted(log) { recover(world, task, pose, manual, log) } }
         return true
     }
     // The survey can be of no use, for example after a station got another mount. Between the
@@ -1702,7 +1702,7 @@ private fun Hub.conclude(
             !far &&
             candidate != null
     ) {
-        // A lone body tells less than Keep, which knows where to look.
+        // A lone body tells less than DriftTracker, which knows where to look.
         if (!result.exact && !old.byMap) return
         val off = candidate.unmoved(checkNotNull(found), position)
         if (off != null) {
@@ -1737,7 +1737,7 @@ private fun Hub.conclude(
             candidate.moved(room, Move.NONE)
         } else candidate
     val k =
-        Kept(f, search.placed(result), bootTime(), position, result, tracking = sinceFit)
+        TrackedFit(f, search.placed(result), bootTime(), position, result, tracking = sinceFit)
     if (result.byRoom) {
         // Keep the trigger's last pose. Only a later view of a station needs the finder.
         returns.foundByRoom(task, search)

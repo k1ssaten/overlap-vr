@@ -44,8 +44,8 @@ internal fun accuracyChecks() {
     val initial = Accuracy(.005, .007)
     val saved = Stored(room(initial), .0, 1.5, List(2) { emptyList() }, "").bytes()
     val known = checkNotNull(Stored.read(saved, ImageSize.PICO)).known
-    val keep = Keep(known, .0, head)
-    val legacy = Keep(room(null), .0, head)
+    val keep = DriftTracker(known, .0, head)
+    val legacy = DriftTracker(room(null), .0, head)
     check(legacy.accuracy(.0, head) == null)
     fun estimate(t: Double) = checkNotNull(keep.accuracy(t, head))
     check(

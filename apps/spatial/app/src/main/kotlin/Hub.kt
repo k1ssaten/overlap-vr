@@ -190,7 +190,7 @@ object Hub {
             if (now - minded > (if (seeking) .08 else .5)) {
                 minded = now
                 checkPermission()
-                mind()
+                scheduleBackgroundWork()
             }
 
             if (pc != null) told = Link.update(now, told)

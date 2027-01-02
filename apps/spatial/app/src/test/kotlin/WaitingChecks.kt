@@ -21,14 +21,14 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** A stream of small SteamVR corrections must not keep solving the same pictures. */
-private fun listCorrections(recent: Seen, session: StationSession) {
+private fun listCorrections(recent: RetainedSweep, session: StationSession) {
     val list = session.live
     val answer = Found(recent.room, list, list = list, at = .0)
     val saved = recent.freshRetry(tried = list)
     fun shifted(m: Double) =
         listOf(list[0], Station(list[1].id, 2, Move(Move.NONE.r, vec(m, .0, 3.0))))
     val current = session.received(shifted(.004))
-    fun aligned(next: StationSession, crops: Seen = saved) =
+    fun aligned(next: StationSession, crops: RetainedSweep = saved) =
         crops.retry(next, recent.room, answer, confirmed = true)
     check(saved.retry(current, recent.room, answer)) // No confirmation yet.
     check(!aligned(current))
@@ -84,7 +84,7 @@ internal fun waitingChecks() {
     check(measured.updated(later.take(1) + later.first()) == null)
     check(measured.updated(later.take(1) + Spotted(list[1].at.p, 8.2, .44, 9.0)) == null)
     val live = StationSession().received(list)
-    val first = Seen("before", sight, offline = snapshot)
+    val first = RetainedSweep("before", sight, offline = snapshot)
     retryLifetime(first, live)
     poseGap(first, live)
     offlineSleep(first, live)
@@ -128,7 +128,7 @@ internal fun waitingChecks() {
     check(four.retry(third, "before") && !four.rejects(third, 300.0))
     check(!four.freshRetry(tried = larger).rejects(third, 132.0))
     check(failed.reusable("before", 86400.0, previous, larger))
-    val recent = Seen("before", sight, until = 120.0)
+    val recent = RetainedSweep("before", sight, until = 120.0)
     listCorrections(recent, live)
     check(recent.reusable("before", 119.9, previous, list))
     check(!recent.reusable("before", 120.0, previous, list))
@@ -154,7 +154,7 @@ internal fun waitingChecks() {
     check(placed.afterWorldChange() == null)
     val partial = fitting.freshRetry(offline = PendingSweep(sight, 3, .05, 1.55))
     check(partial.placed(live, 86400.0).until.isInfinite())
-    check(Seen("before", sight, until = 60.0).afterWorldChange() == null)
+    check(RetainedSweep("before", sight, until = 60.0).afterWorldChange() == null)
 
     // The guide can continue or lose the pair while the saved sweep waits for a PC.
     sight.clear()
@@ -193,7 +193,7 @@ internal fun waitingChecks() {
         check(restart.count == 2 && restart.headY == 1.55 && restart.floor == .05)
         check(restart.sight.groups == 2 && restart.sight.nextId == 28)
         // Never compare timestamps from different boots or use the old world as the current one.
-        val cold = Seen("", restart.sight, offline = restart)
+        val cold = RetainedSweep("", restart.sight, offline = restart)
         check(cold.needsPlacement("process") && cold.needsPlacement("new boot"))
         check(cold.retry(live, "new boot"))
         check(!cold.retry(StationSession(), "new boot"))
@@ -203,12 +203,12 @@ internal fun waitingChecks() {
 }
 
 /** A request must not cancel a solve. A new owner of the pictures starts a fresh attempt. */
-private fun retryLifetime(first: Seen, live: StationSession) {
+private fun retryLifetime(first: RetainedSweep, live: StationSession) {
     val list = live.live
     val fresh = live.ended().received(list.toList())
     val source = first.freshRetry(tried = list)
     val fit = Found(first.room, list, list = list, at = .0)
-    fun needsRequest(s: Seen) = s.retry(fresh, "awake", fit.moved("awake", Move.NONE))
+    fun needsRequest(s: RetainedSweep) = s.retry(fresh, "awake", fit.moved("awake", Move.NONE))
     val foreign = checkNotNull(source.afterWorldChange()).freshRetry(tried = list)
     check(!needsRequest(foreign))
     check(foreign.afterSolve(fresh.live, 2.0, false, null, null) === foreign)
@@ -229,7 +229,7 @@ private fun retryLifetime(first: Seen, live: StationSession) {
 }
 
 /** The PC list and the fresh map can arrive in either order after Finish. */
-private fun offlineSleep(first: Seen, live: StationSession) {
+private fun offlineSleep(first: RetainedSweep, live: StationSession) {
     val list = live.live
     val head = vec(.0, 1.55, .0)
     val fit = Found("before", list, list = list, at = 10.0)
@@ -251,7 +251,7 @@ private fun offlineSleep(first: Seen, live: StationSession) {
     fun replay(
         duration: Double,
         early: Boolean = false,
-        source: Seen = first,
+        source: RetainedSweep = first,
         comparison: Pause.Comparison? = still,
         disconnect: Boolean = false,
         twice: Boolean = false,
@@ -338,7 +338,7 @@ private fun offlineSleep(first: Seen, live: StationSession) {
 }
 
 /** A late answer can only use a map comparison that covers its own sweep. */
-private fun poseGap(first: Seen, live: StationSession) {
+private fun poseGap(first: RetainedSweep, live: StationSession) {
     val waiting = checkNotNull(first.afterWorldChange("before", 10.0))
     val still = Pause.Comparison(true, .0, .0)
     fun gap() =

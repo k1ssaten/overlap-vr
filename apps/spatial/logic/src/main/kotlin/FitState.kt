@@ -1,6 +1,6 @@
 package io.github.haor.overlap
 
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Leap
 import io.github.haor.overlap.core.Pause
 import io.github.haor.overlap.core.Spotted
@@ -9,18 +9,18 @@ import io.github.haor.overlap.core.Spotted
 class FitState {
     var measurement = Measurement()
         private set
-    var tracker: Kept<Found>? = null
+    var tracker: TrackedFit<Found>? = null
         private set
     var recovered = false
         private set
 
-    private var before: Kept<Found>? = null
+    private var before: TrackedFit<Found>? = null
     private var beforeAt = .0
     private val jumps = ArrayDeque<Leap.Jump>()
     val changes: List<Leap.Jump>
         get() = jumps
 
-    class Sleeping(val saved: Measurement, val tracker: Kept<Found>)
+    class Sleeping(val saved: Measurement, val tracker: TrackedFit<Found>)
     private var sleeping: Sleeping? = null
 
     val checkingSleep
@@ -28,7 +28,7 @@ class FitState {
 
     fun install(
         fit: Found,
-        tracking: Kept<Found>?,
+        tracking: TrackedFit<Found>?,
         count: Int,
         measured: Boolean,
         samePictures: Boolean,
@@ -80,7 +80,7 @@ class FitState {
         return saved.takeIf { room == Pause.Room.FOUND && measurement.fit == null }
     }
 
-    fun restoreAfterSleep(saved: Measurement, tracking: Kept<Found>) {
+    fun restoreAfterSleep(saved: Measurement, tracking: TrackedFit<Found>) {
         measurement = saved
         tracker = tracking
         recovered = true
@@ -88,7 +88,7 @@ class FitState {
 
     fun coversBreak(jump: Leap.Jump?) = jump != null && jump.from < beforeAt
 
-    fun takeBefore(jump: Leap.Jump?): Kept<Found>? {
+    fun takeBefore(jump: Leap.Jump?): TrackedFit<Found>? {
         if (jump == null) return null
         val old = before
         before = null
@@ -103,7 +103,7 @@ class FitState {
         }
     }
 
-    fun undoRemoval(result: Measurement, tracking: Kept<Found>?) {
+    fun undoRemoval(result: Measurement, tracking: TrackedFit<Found>?) {
         measurement = result
         tracker = tracking
     }

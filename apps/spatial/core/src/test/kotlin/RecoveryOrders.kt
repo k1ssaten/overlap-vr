@@ -54,16 +54,16 @@ private fun recoveryOrders(sd: Double) {
     // same outline after waking cannot count the other mount from before sleep.
     for (first in bodies.indices) for (second in bodies.indices) for (sleep in
         listOf(false, true)) {
-        fun placed(k: Int): Kept<Unit> {
+        fun placed(k: Int): TrackedFit<Unit> {
             val result =
                 Recall.Result(
                     listOf(Recall.Way(Move.NONE, listOf(k), Recall.Spread(sd, .06), .0)),
                     exact = true,
                 )
-            return Kept(Unit, search.placed(result), .0, head, result)
+            return TrackedFit(Unit, search.placed(result), .0, head, result)
         }
         var live = placed(first)
-        fun see(k: Int, t: Double): Kept.Check {
+        fun see(k: Int, t: Double): TrackedFit.Check {
             val b = bodies[k]
             return live.glance(
                 t,
@@ -92,8 +92,8 @@ private fun recoveryOrders(sd: Double) {
             var on = true
             var epoch = 0L
             var waiting = false
-            var fit: Kept<Recall.Result>? = null
-            var saved: Kept<Recall.Result>? = null
+            var fit: TrackedFit<Recall.Result>? = null
+            var saved: TrackedFit<Recall.Result>? = null
             var receipt = PCReply()
             var measured = 0
             fun warm() {
@@ -239,7 +239,7 @@ private fun recoveryOrders(sd: Double) {
                                     if (result.renew) receipt = receipt.corrected(now)
                                 } else {
                                     val next = if (measured == 3) pair else one[k]
-                                    fit = Kept(next, search.placed(next), now, head, next)
+                                    fit = TrackedFit(next, search.placed(next), now, head, next)
                                     receipt = PCReply()
                                 }
                                 asked.saw(measured.countOneBits())

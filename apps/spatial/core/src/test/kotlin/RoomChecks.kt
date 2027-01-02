@@ -397,7 +397,7 @@ internal fun roomChecks() {
     val unsure = checkNotNull(tied.known())
     check("a warning alone cannot change the placement or housing", tied.result === original)
     val risk = checkNotNull(unsure.accuracy).handError / P80
-    val tracking = Kept(Unit, unsure, .0, roomForTies.head).keep.error(.0, roomForTies.head)
+    val tracking = TrackedFit(Unit, unsure, .0, roomForTies.head).keep.error(.0, roomForTies.head)
     check(
         "a conditional fit cannot hide an uncertain camera from the PC",
         tracking >= risk && tracking > checkNotNull(reliable.handSpread),
@@ -586,13 +586,13 @@ internal fun verticalGlance() {
         val station = Move(rot(-PI / 3, .0, .0), vec(x, 1.2, .0))
         val known = Known(lens, box, listOf(station), DoubleArray(1), .0)
         val glance = Glance(known)
-        val keep = Keep(known, .0, pose.p)
+        val keep = DriftTracker(known, .0, pose.p)
         check(glance.shows(pose, station))
         val seen =
             glance.look(exact, pose, 0, station, keep.reach) { _, u, v, w, h ->
                 Patch(u, v, w, h, ByteArray(3 * w * h) { 100 })
             }!!
         check(seen.runs > 0 && seen.clear) { "No outline at x=$x" }
-        repeat(3) { check(keep.take(keep.next, List(3) { seen }, pose.p) == Keep.Word.SAME) }
+        repeat(3) { check(keep.take(keep.next, List(3) { seen }, pose.p) == DriftTracker.Word.SAME) }
     }
 }

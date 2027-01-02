@@ -1,6 +1,6 @@
 package io.github.haor.overlap
 
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Sightings
 import io.github.haor.overlap.core.Spotted
 
@@ -46,9 +46,9 @@ data class PreviousMeasurement(
     val visit: SweepVisit,
     val world: String,
     val result: Measurement,
-    val tracker: Kept<Found>?,
+    val tracker: TrackedFit<Found>?,
     val remembered: Survey?,
-    val pictures: Seen?,
+    val pictures: RetainedSweep?,
     val storage: SweepStorage,
     val recovered: Boolean,
     val places: List<Station> = emptyList(),

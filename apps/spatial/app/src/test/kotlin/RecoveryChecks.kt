@@ -9,7 +9,7 @@ import io.github.haor.overlap.core.Glimpse
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.Hint
 import io.github.haor.overlap.core.ImageSize
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Measured
@@ -154,7 +154,7 @@ fun main() {
     fun order(margin: Double) = Found("room", all, listOf(all.reversed()), margin, all, at = .0)
     check(order(5.0).uncertain && !order(40.0).uncertain && !fit(all).uncertain)
     val previous = fit(all)
-    val pictures = Seen("room", Sightings(Rig.design(ImageSize.PICO)), tried = all)
+    val pictures = RetainedSweep("room", Sightings(Rig.design(ImageSize.PICO)), tried = all)
     check(previous.canUndo(pictures, all))
     check(!previous.canUndo(pictures, leaning)) { "Undo would publish the fit from before levelling" }
     check(!previous.canUndo(pictures, all.reversed()))
@@ -208,7 +208,7 @@ private fun pushedMount() {
         val known = Known(Rig.design(ImageSize.PICO), shape, bodies, DoubleArray(n) { it * .001 }, .0)
         val views = List(n) { ArrayList<Backdrop>() }
         val room = Survey(fit, known, .0, head[1], views)
-        val kept = Kept(fit, known, .0, head)
+        val kept = TrackedFit(fit, known, .0, head)
         val old = bodies[k]
         val side = unit(cross(old.p, vec(.0, 1.0, .0)))
         val pushed = add(old.p, side, .15)
@@ -609,8 +609,8 @@ private fun sessions(all: List<Station>, old: List<Station>, leaning: List<Stati
 private fun cancelledMeasurement(room: Survey) {
     val visit = VisitStart(WindowAction.AGAIN)
     val original = room.fit
-    val tracker = Kept(original, room.known, 2.0, DoubleArray(3))
-    val old = Seen(original.room, Sightings(room.known.rig), until = 80.0)
+    val tracker = TrackedFit(original, room.known, 2.0, DoubleArray(3))
+    val old = RetainedSweep(original.room, Sightings(room.known.rig), until = 80.0)
     Numbers.clear()
     val places = original.list.map { Station(it.id, it.kind, it.at, number = Numbers.of(it.at.p)) }
     val last =

@@ -1,7 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.Glimpse
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.Pose
@@ -88,12 +88,12 @@ internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
     private var next = .0
 
     // Unfinished bearings belong to one placement in one tracking frame.
-    private class Evidence(val tracker: Kept<Found>, val fit: Found) {
+    private class Evidence(val tracker: TrackedFit<Found>, val fit: Found) {
         val epoch = tracker.keep.epoch
         val rays = mutableMapOf<String, ArrayDeque<Ray>>()
         val last = mutableMapOf<String, DoubleArray>()
 
-        fun current(k: Kept<Found>, answer: Found) =
+        fun current(k: TrackedFit<Found>, answer: Found) =
             tracker === k && fit === answer && epoch == k.keep.epoch
     }
 
@@ -114,7 +114,7 @@ internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
         marks = retained.visibleIn(list)
     }
 
-    inner class Look(val tracker: Kept<Found>, val fit: Found, val index: Int) {
+    inner class Look(val tracker: TrackedFit<Found>, val fit: Found, val index: Int) {
         val id = fit.stations[index].id
         val body = tracker.keep.body(index)
         private val source = checkNotNull(evidence)
@@ -146,10 +146,10 @@ internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
 
     private fun available(id: String) = id !in retained.confirmed && id !in retained.mismatched
 
-    private fun safe(k: Kept<Found>) =
+    private fun safe(k: TrackedFit<Found>) =
         !k.provisional && !k.checking && !k.byMap && k.keep.exact && k.keep.undisputed
 
-    fun plan(k: Kept<Found>, fit: Found, session: StationSession, pose: Pose?, now: Double): Look? {
+    fun plan(k: TrackedFit<Found>, fit: Found, session: StationSession, pose: Pose?, now: Double): Look? {
         val list = session.guide
         retained = retained.forFit(fit)
         listChanged(list)
@@ -207,7 +207,7 @@ internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
     }
 }
 
-/** A supplemental look has no reference images and cannot enter Keep's observation history. */
+/** A supplemental look has no reference images and cannot enter DriftTracker's observation history. */
 internal fun Hub.inspect(look: StationLooks.Look, current: () -> Boolean) {
     fun active() = current() && synchronized(outgoing) { look.valid() } && mayUseCamera()
     if (!active() || !camerasMayOpen()) return

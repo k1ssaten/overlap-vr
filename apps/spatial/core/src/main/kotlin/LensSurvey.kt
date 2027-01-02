@@ -443,7 +443,7 @@ fun Live.firstPlacement(first: Progress?): Progress? {
 // changes, but never cross either of the PC's two independent warning thresholds.
 private fun withinEstimate(old: Double, revised: Double) = revised <= old * 1.05
 
-fun Keep.Estimate.canReplace(old: Keep.Estimate) =
+fun DriftTracker.Estimate.canReplace(old: DriftTracker.Estimate) =
     (old.uncertain || !uncertain) && withinEstimate(old.sd, sd)
 
 /** A camera correction cannot relabel stations or use a weaker placement than a new survey. */

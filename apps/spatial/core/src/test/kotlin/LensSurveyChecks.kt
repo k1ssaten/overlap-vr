@@ -240,12 +240,12 @@ internal fun lensSurveyChecks(
             !mayReplace(.04, .03, station = .022) &&
             !mayReplace(.04, .03, hand = .022),
     )
-    val placed = Keep.Estimate(.052, .049)
+    val placed = DriftTracker.Estimate(.052, .049)
     check(
         "a small total change cannot introduce a placement warning",
-        Keep.Estimate(.053, .049).canReplace(placed) &&
-            !Keep.Estimate(.053, .05).canReplace(placed) &&
-            !Keep.Estimate(.056, .048).canReplace(placed),
+        DriftTracker.Estimate(.053, .049).canReplace(placed) &&
+            !DriftTracker.Estimate(.053, .05).canReplace(placed) &&
+            !DriftTracker.Estimate(.056, .048).canReplace(placed),
     )
     val bytesOfRoom = Stored(known, .0, 1.5, listOf(emptyList()), "").bytes()
     val recalled = Recall(checkNotNull(Stored.read(bytesOfRoom, ImageSize.PICO)).known).rig

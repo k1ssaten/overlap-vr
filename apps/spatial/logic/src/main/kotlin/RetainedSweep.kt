@@ -1,7 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.BackdropMemory
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Pause
 import io.github.haor.overlap.core.PendingSweep
 import io.github.haor.overlap.core.Progress
@@ -29,7 +29,7 @@ interface SurveyReview {
  * What was seen in one world of the headset. With it the answer for a list of stations that comes
  * later needs no new look.
  */
-class Seen(
+class RetainedSweep(
     val room: String,
     val sight: Sightings,
     val until: Double = Double.POSITIVE_INFINITY,
@@ -60,7 +60,7 @@ class Seen(
         gapAt: Double? = this.gapAt,
         measuredBeforeSleep: Double? = this.measuredBeforeSleep,
         mapRoom: String? = this.mapRoom,
-    ) = Seen(
+    ) = RetainedSweep(
         room, sight, until, tried, pending, offline, conflict, placing, rejection,
         gapAt, measuredBeforeSleep, mapRoom,
     )
@@ -87,7 +87,7 @@ class Seen(
             )
 
     // A fresh map comparison must cover this gap and every transition since the sweep.
-    fun acrossGap(world: String, now: Double, tracking: Pause): Seen? {
+    fun acrossGap(world: String, now: Double, tracking: Pause): RetainedSweep? {
         val start = gapAt ?: return null
         if (room == world || tracking.afterSleep(now, now - start) != Pause.Room.FOUND) return null
         return freshRetry(room = world, tried = null, placing = false)
@@ -97,7 +97,7 @@ class Seen(
 
     // The list can come minutes after the only fresh comparison. Keep the pictures in their
     // original frame so that ordinary placement is available at every step.
-    fun afterSleep(world: String, now: Double, wake: Wake, tracking: Pause): Seen {
+    fun afterSleep(world: String, now: Double, wake: Wake, tracking: Pause): RetainedSweep {
         if (measuredBeforeSleep == null || mapRoom != null) return this
         return when (tracking.afterSleep(now, wake.awake(now))) {
             Pause.Room.UNKNOWN -> this
@@ -115,10 +115,10 @@ class Seen(
         now: Double,
         position: DoubleArray?,
         tracking: Pause,
-    ): Kept<Found>? {
+    ): TrackedFit<Found>? {
         val at = measuredBeforeSleep ?: return null
         if (mapRoom != fit.room || position == null || fit.uncertain) return null
-        return Kept(fit, full.known, at, position, tracking = tracking).takeIf {
+        return TrackedFit(fit, full.known, at, position, tracking = tracking).takeIf {
             it.resume(full.known, now, position)
         }
     }
@@ -134,7 +134,7 @@ class Seen(
     fun placingIn(session: StationSession, world: String) = status.placingIn(session, world)
 
     // Give the user time to put the headset on. The correction clock starts at recognition.
-    fun placed(session: StationSession, now: Double): Seen {
+    fun placed(session: StationSession, now: Double): RetainedSweep {
         val partial = session.guide.size < checkNotNull(offline).count
         return freshRetry(
             placing = false,
@@ -189,7 +189,7 @@ class Seen(
         completed: Boolean,
         rejection: Rejection?,
         conflict: String?,
-    ): Seen {
+    ): RetainedSweep {
         if (completed)
             return freshRetry(
                 tried = list,
@@ -207,7 +207,7 @@ class Seen(
 
 // Undo republishes the solve. Its inputs include gravity and even a disputed station
 // that was left out of the answer sent to the PC.
-fun Found.canUndo(pictures: Seen?, current: List<Station>): Boolean {
+fun Found.canUndo(pictures: RetainedSweep?, current: List<Station>): Boolean {
     if (misplaced == null) return sameSurvey(list, current)
     val original = pictures?.tried ?: return false
     return sameSurvey(original, current) && sameSurvey(list, current.filterNot { it.id == misplaced })

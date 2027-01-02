@@ -61,7 +61,7 @@ two driver sessions. A new session needs a new head fit.
 
 **Jump (35 states) and Recovery (25 states).** A gap breaks `Confirmed`. An unresolved
 jump breaks `Recheck`. Require a fresh observation after an unresolved change.
-The `Keep` epoch prevents use of observations from before the change. Recovery checks
+The `DriftTracker` epoch prevents use of observations from before the change. Recovery checks
 two successive unit translations. Apply each verified local change to the saved fit
 even if SteamVR already caused a silent correction.
 Assume correct detection, matching and ordered pose batches. No numerical or timing bound

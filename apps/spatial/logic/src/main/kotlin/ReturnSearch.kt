@@ -1,7 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.AskedLook
-import io.github.haor.overlap.core.Keep
+import io.github.haor.overlap.core.DriftTracker
 import io.github.haor.overlap.core.Lookout
 import io.github.haor.overlap.core.Pose
 import io.github.haor.overlap.core.Recall
@@ -66,12 +66,12 @@ class ReturnSearch {
 
     fun conflict() = asked.ends(AskedLook.End.OFF)
 
-    fun checked(word: Keep.Word, clear: Int, keep: Keep, clock: () -> Double) {
+    fun checked(word: DriftTracker.Word, clear: Int, keep: DriftTracker, clock: () -> Double) {
         asked.saw(clear)
         when (word) {
-            Keep.Word.PUSHED -> conflict()
-            Keep.Word.SAME,
-            Keep.Word.SLIPPED -> if (revisit == null) asked.ends(AskedLook.End.DONE)
+            DriftTracker.Word.PUSHED -> conflict()
+            DriftTracker.Word.SAME,
+            DriftTracker.Word.SLIPPED -> if (revisit == null) asked.ends(AskedLook.End.DONE)
             else -> if (asked.on) keep.ask(clock() + 1)
         }
     }

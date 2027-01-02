@@ -194,14 +194,14 @@ class Glance(private val known: Known, private val trust: Double = 2.0) {
                 }
                 return null
             }
-            // Keep estimates changes since placement. The match starts at the original survey.
+            // DriftTracker estimates changes since placement. The match starts at the original survey.
             val turn = (b.yaw - turnAbout(old.r, known.bodies[k].r)).IEEErem(2 * PI)
             // One new ray can match several survey views, even in a single exposure.
             return k to Backing(turn, b.place, b.support, b.turnError, b.placeError)
         }
 
-        /** Call after Keep has accepted this look. Only feature descriptions survive. */
-        fun extended(keep: Keep): List<List<Backdrop>>? {
+        /** Call after DriftTracker has accepted this look. Only feature descriptions survive. */
+        fun extended(keep: DriftTracker): List<List<Backdrop>>? {
             val (k, fresh) = extra ?: return null
             extra = null
             val by = keep.toSurvey(survey, k) ?: return null

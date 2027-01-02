@@ -77,7 +77,7 @@ class CaptureState {
     }
 
     /** Start can overtake either of the reads at launch. Fill only an empty slot. */
-    internal fun loadedPictures(loaded: Seen, result: Measurement) {
+    internal fun loadedPictures(loaded: RetainedSweep, result: Measurement) {
         val old = checkNotNull(previous)
         if (old.pictures == null && old.remembered == null && old.result.fit == null)
             previous = old.copy(pictures = loaded, result = result, storage = SweepStorage.SAVED)

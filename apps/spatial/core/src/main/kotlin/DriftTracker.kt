@@ -19,7 +19,7 @@ internal const val CAMERA_RANGE = 6.0
  * can slip against the room, slowly or in one step; then all stations seem to move as one body.
  * Short looks at them tell by how much. Everything here is in the headset's world.
  */
-class Keep(
+class DriftTracker(
     private val known: Known,
     now: Double,
     private val pivot: DoubleArray,

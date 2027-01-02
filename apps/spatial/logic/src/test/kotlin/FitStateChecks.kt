@@ -1,7 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.ImageSize
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Leap
 import io.github.haor.overlap.core.Move
@@ -28,7 +28,7 @@ internal fun measuredRoom(): Survey {
 
 internal fun fitStateChecks() {
     val room = measuredRoom()
-    val k = Kept(room.fit, room.known, 2.0, DoubleArray(3))
+    val k = TrackedFit(room.fit, room.known, 2.0, DoubleArray(3))
     val state = AnswerState()
     val places = state.fit
     places.keepPlaces(mounts, 1.0)

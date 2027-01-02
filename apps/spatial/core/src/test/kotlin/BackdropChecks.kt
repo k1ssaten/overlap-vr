@@ -340,7 +340,7 @@ internal fun surroundings() {
     val known = Known(rig, shape, stations, DoubleArray(2), .0)
     // A false map can put the whole room well outside a narrow crop. The finder sees one body.
     val wrong = Move(rot(.0, .09, .0), vec(.38, .0, .0))
-    val live = Kept(Unit, known, .0, middle)
+    val live = TrackedFit(Unit, known, .0, middle)
     check(live.resume(known, 30.7, middle))
     val one = wrong * stations.first()
     val eye = wrong.at(vec(.25, 1.4, -.1))
@@ -453,17 +453,17 @@ internal fun surroundings() {
         // on depth but still rule out the predicted centre. The finder can then start from scratch.
         val wrongWay = Move(jump.r, add(jump.p, vec(.16, .0, .0)))
         val wrongReturn = Recall.Result(listOf(Recall.Way(wrongWay, listOf(0), Recall.Spread(.005, .03), .0)), exact = true)
-        val liveRoom = Kept(Unit, search().placed(wrongReturn), 1.0, seenFrom.p, wrongReturn)
+        val liveRoom = TrackedFit(Unit, search().placed(wrongReturn), 1.0, seenFrom.p, wrongReturn)
         val actual = jump * stations[0]
         fun crop(x: Double, blur: Double = .2) =
             Glimpse(0, seenFrom.p, .1, add(actual.p, vec(.0, x, .0)), actual.r, .0, blur)
         fun glance(t: Double, vararg crops: Glimpse) =
             liveRoom.glance(t, crops.toList(), seenFrom.p, survey = back.known)
         val hidden = crop(.0, Double.POSITIVE_INFINITY)
-        check(glance(2.0, hidden, hidden, crop(.0)).word == Keep.Word.NOTHING)
+        check(glance(2.0, hidden, hidden, crop(.0)).word == DriftTracker.Word.NOTHING)
         check(!liveRoom.keep.needsRecall)
         val disputed = glance(3.0, crop(-.08), crop(.08))
-        check(disputed.word == Keep.Word.DOUBT && disputed.uncertain && liveRoom.keep.needsRecall)
+        check(disputed.word == DriftTracker.Word.DOUBT && disputed.uncertain && liveRoom.keep.needsRecall)
         check(!disputed.renew && !liveRoom.keep.lost)
         val again = checkNotNull(look(search(), 0, 4.0))
         check(again.paired && norm(sub(again.best.by.at(middle), jump.at(middle))) < .012)
@@ -500,7 +500,7 @@ internal fun surroundings() {
         "room-only alignment is available before a station",
         initial.byRoom && abs(error(initial) - .03) < 1e-6,
     )
-    val pending = Kept(initial, reported.placed(initial), 2.0, p.p, initial)
+    val pending = TrackedFit(initial, reported.placed(initial), 2.0, p.p, initial)
     check("the room cannot teach itself", pending.keep.canLearn(2.0).isEmpty())
     val proofGate = RecallTrigger(listOf(.5))
     val away = pose(p.p, jump.at(vec(.0, 1.5, -1.0)), 2.0)
@@ -1170,19 +1170,19 @@ internal object PlaceChecks {
         val full = checkNotNull(ordinary.confirmMap(Move.NONE, frame, 1.2))
         check(!full.mapPlacement && full.byRoom)
         for (found in listOf(full, answer)) {
-            val live = Kept(Unit, search().placed(found), 1.2, head, found)
+            val live = TrackedFit(Unit, search().placed(found), 1.2, head, found)
             val mount = stations.first()
             check(norm(sub(live.keep.body(0).p, mount.p)) < 1e-6)
             val offset = unit(cross(sub(mount.p, head), vec(.0, 1.0, .0)))
             val shifted = add(mount.p, offset, .15)
             val seen = List(3) { Glimpse(0, head, .1, shifted, mount.r, .0, .2) }
             val fixed = 0 to Backing(.0, mount.p, 90, .002, .006)
-            check(live.glance(2.0, seen, head, fixed, survey).word == Keep.Word.DOUBT)
+            check(live.glance(2.0, seen, head, fixed, survey).word == DriftTracker.Word.DOUBT)
             val other = stations[1]
             val still = List(3) { Glimpse(1, head, .1, other.p, other.r, .0, .2) }
             val background = 1 to Backing(.0, other.p, 90, .002, .006)
             live.glance(5.0, still, head, background, survey)
-            check(live.glance(8.0, seen, head, fixed, survey).word == Keep.Word.DOUBT)
+            check(live.glance(8.0, seen, head, fixed, survey).word == DriftTracker.Word.DOUBT)
             check(live.glance(11.0, seen, head, fixed, survey).rollback)
         }
         check(prior.confirm(listOf(wall), Places.Probe()) == null && prior.waiting)

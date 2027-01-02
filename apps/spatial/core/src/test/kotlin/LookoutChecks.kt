@@ -337,7 +337,7 @@ internal fun heldLookEnds() {
 }
 
 /**
- * Once the place is back, only Keep opens the cameras, by its own clock. A held look before that
+ * Once the place is back, only DriftTracker opens the cameras, by its own clock. A held look before that
  * must not change one of these looks.
  */
 internal fun afterReturn() {
@@ -365,7 +365,7 @@ internal fun afterReturn() {
         check(h.opened.size == if (held) 1 else 0)
         val before = h.opened.size
         val spent = h.seconds
-        val kept = Kept(Unit, Recall(known).placed(answer), h.now, head, answer)
+        val kept = TrackedFit(Unit, Recall(known).placed(answer), h.now, head, answer)
         while (h.now < 3641) {
             h.step(500)
             // The order of the app: first the search, then the known stations.
@@ -418,7 +418,7 @@ internal fun afterRoomReturn() {
         val frame = MapFrame(.0, Move.NONE, MapError(.0281, Math.toRadians(.74)))
         val answer = checkNotNull(search.confirmMap(Move.NONE, frame, start))
         check(answer.mapPlacement == detail)
-        var kept = Kept(Unit, search.placed(answer), start, head, answer)
+        var kept = TrackedFit(Unit, search.placed(answer), start, head, answer)
         check(kept.keep.next == start + 15.0)
         val trigger = RecallTrigger(emptyList())
         trigger.attempted(pose)
@@ -442,7 +442,7 @@ internal fun afterRoomReturn() {
                 if (recognized) {
                     val fix = Recall.Way(Move.NONE, listOf(0), Recall.Spread(.018, .012), .0)
                     val result = Recall.Result(listOf(fix), exact = true)
-                    kept = Kept(Unit, search.placed(result), h.now, head, result)
+                    kept = TrackedFit(Unit, search.placed(result), h.now, head, result)
                 } else kept.keep.ask(h.now)
             } else {
                 val missed =

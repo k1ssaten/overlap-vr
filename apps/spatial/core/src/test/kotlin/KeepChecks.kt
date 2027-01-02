@@ -80,15 +80,15 @@ private fun slip(degrees: Double, x: Double, y: Double, z: Double): Move {
 }
 
 /** Somebody who sees some stations whenever a look is due. */
-private class Player(val keep: Keep, seed: Int) {
+private class Player(val keep: DriftTracker, seed: Int) {
     val g = java.util.Random(seed.toLong())
     var t = 0.0
-    val words = ArrayList<Keep.Word>()
+    val words = ArrayList<DriftTracker.Word>()
     /** Moves the room, and then single stations. */
     var world = Move.NONE
     var pushed = List(2) { DoubleArray(3) }
 
-    fun look(vararg k: Int, off: DoubleArray = DoubleArray(3)): Keep.Word {
+    fun look(vararg k: Int, off: DoubleArray = DoubleArray(3)): DriftTracker.Word {
         t = maxOf(t + 1, keep.next)
         val eye = world.at(HEAD)
         val all =
@@ -119,7 +119,7 @@ private class Player(val keep: Keep, seed: Int) {
 }
 
 private fun player(seed: Int = 1, seen: List<Int> = listOf(0, 1)) =
-    Player(Keep(known(seen), 0.0, HEAD), seed)
+    Player(DriftTracker(known(seen), 0.0, HEAD), seed)
 
 /** The room turns about a visible station. The outline cannot resolve the small change. */
 private fun driftAroundOneMount() {
@@ -145,8 +145,8 @@ private fun oneStationDuringPlay() {
     val base = known()
     val survey = Known(base.rig, base.shape, base.bodies, base.fat, .0, handSpread = .017)
     val head = add(HEAD, vec(-.6, .0, -.6))
-    val keep = Keep(survey, .0, head)
-    fun look(t: Double, k: Int, yaw: Double = .0): Keep.Word {
+    val keep = DriftTracker(survey, .0, head)
+    fun look(t: Double, k: Int, yaw: Double = .0): DriftTracker.Word {
         val body = survey.bodies[k]
         val seen = List(3) { Glimpse(k, head, .1, body.p, body.r, yaw, .2) }
         return keep.take(t, seen, head)
@@ -157,11 +157,11 @@ private fun oneStationDuringPlay() {
     val bias = -.4 * DEG
     for (t in listOf(540.0, 610.0, 720.0, 800.0, 846.0, 912.0)) {
         if (t == 610.0 || t == 720.0) {
-            check(keep.take(t, emptyList(), head) == Keep.Word.NOTHING)
+            check(keep.take(t, emptyList(), head) == DriftTracker.Word.NOTHING)
             continue
         }
         val before = keep.error(t, head)
-        check(look(t, 1, bias) == Keep.Word.SAME)
+        check(look(t, 1, bias) == DriftTracker.Word.SAME)
         val after = keep.estimate(t, head)
         check(!after.uncertain && after.sd <= before) {
             "steady look at $t: $before -> ${after.sd}"
@@ -176,7 +176,7 @@ private fun oneStationDuringPlay() {
     check(!keep.wants(1, 1392.0) && keep.wants(0, 1315.0))
     check(keep.unseen == listOf(0)) { "the station to look at: ${keep.unseen}" }
     // The other centre rules out the apparent turn in one look.
-    check(look(1315.0, 0) == Keep.Word.SAME)
+    check(look(1315.0, 0) == DriftTracker.Word.SAME)
     check(!keep.estimate(1315.0, head).uncertain)
     check(keep.wants(1, keep.next))
     check(0 !in keep.unseen) { "it has just been seen" }
@@ -214,12 +214,12 @@ private fun oneBiasedOutline() {
 private fun longGame() {
     val base = known()
     val survey = Known(base.rig, base.shape, base.bodies, base.fat, .0, handSpread = .017)
-    val keep = Keep(survey, .0, HEAD)
+    val keep = DriftTracker(survey, .0, HEAD)
     val b = survey.bodies[1]
     fun burst(t: Int, yaw: Double) {
         val n = if (t == 542 || t == 845 || t == 1584) 2 else 3
         val pictures = List(n) { Glimpse(1, HEAD, .1, b.p, b.r, yaw * DEG, .2) }
-        check(keep.take(t.toDouble(), pictures, HEAD) != Keep.Word.SLIPPED) {
+        check(keep.take(t.toDouble(), pictures, HEAD) != DriftTracker.Word.SLIPPED) {
             "a lone outline turned the room at $t s"
         }
     }
@@ -239,11 +239,11 @@ private fun continuousTracking() {
         val poses = Pause()
         poses.pose(.0)
         poses.watched()
-        val missed = Keep(survey, .0, HEAD, tracking = poses)
-        val quiet = Keep(survey, .0, HEAD)
-        val dark = Keep(survey, .0, HEAD)
+        val missed = DriftTracker(survey, .0, HEAD, tracking = poses)
+        val quiet = DriftTracker(survey, .0, HEAD)
+        val dark = DriftTracker(survey, .0, HEAD)
         dark.interrupted()
-        val jumped = Keep(survey, .0, HEAD)
+        val jumped = DriftTracker(survey, .0, HEAD)
         jumped.leap(.0, Move.NONE)
         for (i in 1..36000) {
             val t = i / 10.0
@@ -266,7 +266,7 @@ private fun continuousTracking() {
             val t = 3650.0 + i * 40
             val turn = .25 * i * DEG
             val seen = List(3) { Glimpse(0, HEAD, .1, b.p, b.r, turn, .2) }
-            check(quiet.take(t, seen, HEAD) != Keep.Word.SLIPPED)
+            check(quiet.take(t, seen, HEAD) != DriftTracker.Word.SLIPPED)
         }
         check(quiet.estimate(3930.0, HEAD).uncertain) { "a late turn went unnoticed" }
     }
@@ -276,15 +276,15 @@ private fun continuousTracking() {
 private fun trackingAfterRecovery() {
     val base = known()
     val survey = Known(base.rig, base.shape, base.bodies, base.fat, .0, handSpread = .017)
-    fun fresh() = Kept(Unit, survey, .0, HEAD)
-    fun Kept<Unit>.look(t: Double, wall: Boolean, k: Int = 1) {
+    fun fresh() = TrackedFit(Unit, survey, .0, HEAD)
+    fun TrackedFit<Unit>.look(t: Double, wall: Boolean, k: Int = 1) {
         val b = survey.bodies[k]
         val seen = List(3) { Glimpse(k, HEAD, .1, b.p, b.r, .0, .2) }
         val room = if (wall) k to Backing(.0, b.p, 80, .2 * DEG, .012) else null
-        check(glance(t, seen, HEAD, room, survey).word == Keep.Word.SAME)
+        check(glance(t, seen, HEAD, room, survey).word == DriftTracker.Word.SAME)
     }
     // Compare the same placement with and without continuous tracking.
-    fun Kept<Unit>.forecast(t: Double, bounded: Boolean) {
+    fun TrackedFit<Unit>.forecast(t: Double, bounded: Boolean) {
         val sd = keep.error(t + 600, HEAD)
         keep.interrupted()
         val extra = keep.error(t + 600, HEAD) - sd
@@ -322,10 +322,10 @@ private fun trackingAfterRecovery() {
     paired.look(20.0, false, 0)
     paired.forecast(20.0, true)
 
-    fun reopen(sd: Double): Kept<Unit> {
+    fun reopen(sd: Double): TrackedFit<Unit> {
         val way = Recall.Way(Move.NONE, listOf(1), Recall.Spread(.017, sd), .0)
         val result = Recall.Result(listOf(way), exact = true)
-        return Kept(Unit, Recall(survey).placed(result), .0, HEAD, result)
+        return TrackedFit(Unit, Recall(survey).placed(result), .0, HEAD, result)
     }
     val exact = reopen(.011)
     exact.look(30.0, false)
@@ -352,17 +352,17 @@ private fun unreferencedOutline() {
 private fun pushedAgainstTheWalls() {
     val p = player()
     val body = stations()[0]
-    fun seen(by: DoubleArray): Keep.Word {
+    fun seen(by: DoubleArray): DriftTracker.Word {
         p.t = p.keep.next
         val burst = List(3) { Glimpse(0, HEAD, .1, add(body.p, by), body.r, .0, .2) }
         val back = Backing(.0, body.p, 80, .2 * DEG, .012)
         return p.keep.take(p.t, burst, HEAD, 0 to back)
     }
     val moved = vec(-.06, .0, .06)
-    check(seen(moved) == Keep.Word.DOUBT && !p.keep.lost)
-    check(seen(DoubleArray(3)) == Keep.Word.SAME) { "one bad outline is not a push" }
-    check(seen(moved) == Keep.Word.DOUBT)
-    check(seen(moved) == Keep.Word.PUSHED && p.keep.lost && p.off() < .001)
+    check(seen(moved) == DriftTracker.Word.DOUBT && !p.keep.lost)
+    check(seen(DoubleArray(3)) == DriftTracker.Word.SAME) { "one bad outline is not a push" }
+    check(seen(moved) == DriftTracker.Word.DOUBT)
+    check(seen(moved) == DriftTracker.Word.PUSHED && p.keep.lost && p.off() < .001)
 }
 
 /** An intermittent view of a wall can contradict an earlier, provisional correction. */
@@ -381,7 +381,7 @@ private fun lateWalls() {
                 }
             }
         }
-    check(Keep.Word.PUSHED in words && p.off() < .005) { "background arrived late: $words" }
+    check(DriftTracker.Word.PUSHED in words && p.off() < .005) { "background arrived late: $words" }
 }
 
 /** The furniture can move while the station and the headset stand still. */
@@ -435,7 +435,7 @@ private fun hiddenDuringTurn() {
     val eye = p.world.at(HEAD)
     val burst = List(3) { Glimpse(0, eye, .1, body.p, body.r, turn, .2) }
     val wall = Backing(turn, body.p, 80, .2 * DEG, .012)
-    check(p.keep.take(15.0, burst, eye, 0 to wall) == Keep.Word.DOUBT)
+    check(p.keep.take(15.0, burst, eye, 0 to wall) == DriftTracker.Word.DOUBT)
     repeat(2) {
         val t = 18.0 + it * 10
         p.keep.take(t, burst, eye)
@@ -500,7 +500,7 @@ private fun smallShift() {
 private fun offLooks(vararg looks: Pair<Int, DoubleArray>): Player {
     val base = known()
     val survey = Known(base.rig, base.shape, base.bodies, base.fat, .0, handSpread = .016)
-    val p = Player(Keep(survey, .0, HEAD), 1)
+    val p = Player(DriftTracker(survey, .0, HEAD), 1)
     for ((k, off) in listOf(0 to DoubleArray(3), 1 to DoubleArray(3)) + looks) {
         p.t = maxOf(p.t + 1, p.keep.next)
         val body = stations()[k]
@@ -518,13 +518,13 @@ private fun toAndFro() {
     val right = 0 to DoubleArray(3)
     // The middle of two stations that never agree is worth one move at most.
     val p = offLooks(*Array(30) { if (it % 2 == 0) high else right })
-    check(p.words.count { it == Keep.Word.SLIPPED } <= 1 && p.off() < .006) {
+    check(p.words.count { it == DriftTracker.Word.SLIPPED } <= 1 && p.off() < .006) {
         "off by ${p.off()}, ${p.words}"
     }
     // Two views of one station err to different sides.
     val low = 1 to vec(.0, -.006, .0)
     val q = offLooks(*Array(30) { if (it % 3 == 0) high else if (it % 3 == 1) right else low })
-    check(Keep.Word.SLIPPED !in q.words && q.off() < 1e-9) { "${q.words}" }
+    check(DriftTracker.Word.SLIPPED !in q.words && q.off() < 1e-9) { "${q.words}" }
     val back = offLooks(high, high, right, high)
     check(back.off() < 1e-9) { "a look in between did not agree: ${back.words}" }
 }
@@ -534,13 +534,13 @@ private fun smallDrift() {
     val up = vec(.0, .006, .0)
     for ((most, stations) in listOf(3 to listOf(0, 1, 0), 4 to listOf(1, 1, 1, 1))) {
         val p = offLooks(*stations.map { it to up }.toTypedArray())
-        check(p.words.count { it == Keep.Word.SLIPPED } == 1) { "$stations: ${p.words}" }
+        check(p.words.count { it == DriftTracker.Word.SLIPPED } == 1) { "$stations: ${p.words}" }
         check(abs(p.keep.move.p[1] - .006) < .0025) { "after $most looks ${p.keep.move.p[1]}" }
     }
     // One look is enough for what no error of a view explains.
     val side = mul(unit(cross(stations()[1].p, vec(.0, 1.0, .0))), .024)
     val p = offLooks(1 to side)
-    check(p.words.last() == Keep.Word.SLIPPED) { "24 mm to the side: ${p.words}" }
+    check(p.words.last() == DriftTracker.Word.SLIPPED) { "24 mm to the side: ${p.words}" }
 }
 
 private fun initialError() {
@@ -548,14 +548,14 @@ private fun initialError() {
     val k = known()
     val hand =
         Known(k.rig, k.shape, k.bodies, k.fat, k.squint, initialVariance = .0001, handSpread = .031)
-    check(abs(Keep(hand, .0, HEAD).error(.0, HEAD) - .031) < 1e-9)
+    check(abs(DriftTracker(hand, .0, HEAD).error(.0, HEAD) - .031) < 1e-9)
     // An hour of a game in which no station comes into view is no loss of the alignment.
     val good = Known(k.rig, k.shape, k.bodies, k.fat, k.squint, handSpread = .015)
-    val hour = Keep(good, .0, HEAD).error(3600.0, HEAD)
+    val hour = DriftTracker(good, .0, HEAD).error(3600.0, HEAD)
     check(hour > .025 && hour < .05) { "after an hour $hour" }
     for (sd in listOf(.006, .024)) {
         val first = Known(k.rig, k.shape, k.bodies, k.fat, k.squint, initialVariance = sd * sd)
-        val keep = Keep(first, 0.0, HEAD)
+        val keep = DriftTracker(first, 0.0, HEAD)
         check(abs(keep.error(0.0, HEAD) - sd) < 1e-9)
         val p = Player(keep, 11)
         repeat(4) { p.look(it % 2) }
@@ -580,11 +580,11 @@ private fun refineAfterRecall() {
             )
         val placed = Recall(survey).placed(exact)
         val eye = by.at(HEAD)
-        val live = Kept(Unit, placed, .0, eye, exact)
+        val live = TrackedFit(Unit, placed, .0, eye, exact)
         check(!live.needsSurvey) { "a new survey preempted the first check" }
         check(live.keep.wants(0, .0))
         check(live.keep.needsSurvey(90.0)) { "no view must not block a new survey forever" }
-        fun see(k: Int, now: Double): Kept.Check {
+        fun see(k: Int, now: Double): TrackedFit.Check {
             val body = placed.bodies[k]
             val burst = List(3) { Glimpse(k, eye, .1, body.p, body.r, .0, .2) }
             val wall = Backing(.0, body.p, 80, .2 * DEG, .012)
@@ -610,19 +610,19 @@ private fun otherAfterRecall() {
     val fixed = base.bodies[0].p
     val r = rot(.0, .36 * DEG, .0)
     val by = Move(r, add(sub(fixed, mv(r, fixed)), vec(.004, .0, -.006)))
-    fun kept(stations: List<Int>): Kept<Unit> {
+    fun kept(stations: List<Int>): TrackedFit<Unit> {
         val way = Recall.Way(by, stations, Recall.Spread(.0154, .011), .0)
         val result = Recall.Result(listOf(way), exact = true)
-        return Kept(Unit, Recall(survey).placed(result), .0, HEAD, result)
+        return TrackedFit(Unit, Recall(survey).placed(result), .0, HEAD, result)
     }
-    fun off(live: Kept<Unit>) = norm(sub((live.keep.move * by).at(base.bodies[1].p), base.bodies[1].p))
+    fun off(live: TrackedFit<Unit>) = norm(sub((live.keep.move * by).at(base.bodies[1].p), base.bodies[1].p))
     val first = kept(listOf(0)).keep
     check(!first.wants(1, 2.9) && first.wants(1, 3.0)) { "the unseen station waits its turn" }
     check(!first.wants(0, 14.9)) { "the station of the recall has just been seen" }
     check(kept(emptyList()).keep.let { !it.wants(0, 14.9) && !it.wants(1, 14.9) })
 
     /** Ten minutes. What shows a station when it is due: true, false for a covered one, or null. */
-    fun play(live: Kept<Unit>, seed: Int, view: (Int, Double) -> Boolean?): Pair<Int, Double> {
+    fun play(live: TrackedFit<Unit>, seed: Int, view: (Int, Double) -> Boolean?): Pair<Int, Double> {
         val g = java.util.Random(seed.toLong())
         var looks = 0
         var good = Double.NaN
@@ -688,7 +688,7 @@ private fun roughAfterRecall() {
         val by = Move(r, add(sub(fixed, mv(r, fixed)), vec(.004, .0, -.006)))
         val way = Recall.Way(by, listOf(0), Recall.Spread(.0154, told), .0)
         val result = Recall.Result(listOf(way), exact = true)
-        val live = Kept(Unit, Recall(survey).placed(result), .0, HEAD, result)
+        val live = TrackedFit(Unit, Recall(survey).placed(result), .0, HEAD, result)
         val why = { "told $told, turned $degrees, walls $walls, seed $seed" }
         var t = .5
         while (t < 60) {
@@ -727,7 +727,7 @@ private fun pushAfterRecall() {
     val body = base.bodies[0]
     val moved = add(body.p, unit(cross(body.p, vec(.0, 1.0, .0))), .070)
     for (push in listOf(false, true)) {
-        val live = Kept(Unit, placed, .0, HEAD, result)
+        val live = TrackedFit(Unit, placed, .0, HEAD, result)
         val other = base.bodies[1]
         val before = List(3) { Glimpse(1, HEAD, .0, other.p, other.r, .0, .2) }
         live.glance(.5, before, HEAD, 1 to Backing(.0, other.p, 80, .2 * DEG, .012), survey)
@@ -755,7 +755,7 @@ private fun unconfirmedPlacement() {
             listOf(Recall.Way(guess, listOf(0), Recall.Spread(.009, .018), .0)),
             exact = true,
         )
-    val live = Kept(Unit, Recall(map).placed(result), .0, HEAD, result)
+    val live = TrackedFit(Unit, Recall(map).placed(result), .0, HEAD, result)
     val wall = Backing(.0, add(body.p, side, .065), 80, .2 * DEG, .012)
     val seen = List(3) { Glimpse(0, HEAD, .0, body.p, body.r, .0, .2) }
     repeat(2) { i ->
@@ -768,7 +768,7 @@ private fun nothingHappens() {
     for (seed in 1..40) {
         val p = player(seed)
         repeat(20) { p.look(it % 2) }
-        check(p.words.all { it == Keep.Word.SAME }) { "seed $seed: ${p.words}" }
+        check(p.words.all { it == DriftTracker.Word.SAME }) { "seed $seed: ${p.words}" }
         check(p.keep.next - p.t > 35) { "a good answer needs few looks" }
         val now = p.keep.error(p.t, HEAD)
         check(now < .02 && p.keep.error(p.t + 600, HEAD) > now + .005) { "an old look says less" }
@@ -809,7 +809,7 @@ private fun afterAGap() {
     }
     val same = player()
     same.keep.hurry(.0)
-    check(same.look(0) == Keep.Word.SAME && same.keep.error(same.t, HEAD) < .05)
+    check(same.look(0) == DriftTracker.Word.SAME && same.keep.error(same.t, HEAD) < .05)
 
     // A small turn around a mount can fit the previous position without moving the mount at all.
     val turn = rot(.0, 2 * DEG, .0)
@@ -862,7 +862,7 @@ private fun slightTurnAfterAGap() {
             repeat(3) { i ->
                 val word = p.look(0)
                 val sd = p.keep.error(p.t, p.world.at(HEAD))
-                if ((word == Keep.Word.SAME || word == Keep.Word.SLIPPED) && sd < .05) {
+                if ((word == DriftTracker.Word.SAME || word == DriftTracker.Word.SLIPPED) && sd < .05) {
                     check(p.off() < .05) {
                         "$degrees degrees, seed $seed: ${p.off()} m, estimate $sd"
                     }
@@ -878,7 +878,7 @@ private fun slightTurnAfterAGap() {
 
 private fun pushOrSlip() {
     val survey = known()
-    val push = Player(Keep(survey, .0, HEAD), 1)
+    val push = Player(DriftTracker(survey, .0, HEAD), 1)
     val room = player()
     push.pushed = listOf(vec(.15, .0, .0), DoubleArray(3))
     room.world = slip(.0, .15, .0, .0)
@@ -912,7 +912,7 @@ private fun waitForAnotherCentre() {
         val p = player(seed)
         p.world = slip(if (g.nextBoolean()) 2.0 else -2.0, .05 * (g.nextInt(3) - 1), 0.0, .03)
         repeat(4) { p.look(0) }
-        check(Keep.Word.SLIPPED !in p.words && p.keep.turn == .0)
+        check(DriftTracker.Word.SLIPPED !in p.words && p.keep.turn == .0)
         if (p.off() >= .05)
             check(p.keep.estimate(p.t, p.world.at(HEAD)).uncertain) {
                 "seed $seed: ${p.off()} ${p.words} ${p.keep.error(p.t,p.world.at(HEAD))}"
@@ -928,7 +928,7 @@ private fun aWrongLook() {
         val p = player(seed)
         p.look(0)
         val word = p.look(1, off = vec(.05, -.03, .04))
-        check(word == Keep.Word.DOUBT && p.off() < 1e-9) { "one look must not move anything" }
+        check(word == DriftTracker.Word.DOUBT && p.off() < 1e-9) { "one look must not move anything" }
         check(p.keep.next - p.t < 5) { "a doubt cannot wait" }
         p.look(1)
         p.look(0)
@@ -959,17 +959,17 @@ private fun gone() {
     p.world = slip(70.0, .5, 0.0, -.8)
     p.keep.hurry(p.t)
     val words = List(3) { p.look(0, 1) }
-    check(words.last() == Keep.Word.LOST && p.keep.lost) { "$words" }
+    check(words.last() == DriftTracker.Word.LOST && p.keep.lost) { "$words" }
     // The same after a jump that was measured wrongly.
     val jump = player()
     jump.look(0)
     jump.world = slip(70.0, .5, 0.0, -.8)
     jump.keep.leap(jump.t, slip(1.0, .1, .0, .0))
-    check(List(3) { jump.look(0, 1) }.last() == Keep.Word.LOST) { "${jump.words}" }
+    check(List(3) { jump.look(0, 1) }.last() == DriftTracker.Word.LOST) { "${jump.words}" }
     // Nobody saw where a station should be: that says nothing about the world.
     val q = player()
     repeat(5) { q.look() }
-    check(q.words.all { it == Keep.Word.NOTHING } && !q.keep.lost)
+    check(q.words.all { it == DriftTracker.Word.NOTHING } && !q.keep.lost)
 }
 
 /** The user's headset, 2026-12-27: a cloth over the stations ended the alignment for good. */
@@ -984,13 +984,13 @@ private fun covered() {
             p.t = maxOf(p.t + 1, p.keep.next)
             val hidden =
                 List(3) { Glimpse(it % 2, HEAD, .1, HEAD, NONE, .0, Double.POSITIVE_INFINITY) }
-            check(p.keep.take(p.t, hidden, HEAD) == Keep.Word.NOTHING && !p.keep.lost)
+            check(p.keep.take(p.t, hidden, HEAD) == DriftTracker.Word.NOTHING && !p.keep.lost)
             p.keep.next - p.t
         }
     check(waits.take(3).all { it <= 3 } && waits.last() >= 60) { "$waits" }
     val sd = p.keep.error(p.t, HEAD)
     check(sd > good && sd < .05) { "$good -> $sd" }
-    check(p.look(0) == Keep.Word.SAME && p.look(1) == Keep.Word.SAME && p.off() < 1e-9)
+    check(p.look(0) == DriftTracker.Word.SAME && p.look(1) == DriftTracker.Word.SAME && p.off() < 1e-9)
     check(p.keep.error(p.t, HEAD) < sd)
     // The room has slipped behind the cloth: the looks after it must still find that out.
     p.world = slip(2.0, .035, .0, -.035)
@@ -1038,7 +1038,7 @@ private fun leaps() {
         check(p.off() < 1e-9 && p.keep.next - p.t <= 4)
         p.look(0)
         p.look(1)
-        check(p.words.all { it == Keep.Word.SAME }) { "seed $seed: ${p.words}" }
+        check(p.words.all { it == DriftTracker.Word.SAME }) { "seed $seed: ${p.words}" }
     }
     // Tracking was away for a while, or the world glides: then only a picture can tell.
     fun other(world: (Int) -> Move, runs: (Int) -> Boolean): List<Leap.Jump> {
@@ -1080,7 +1080,7 @@ private fun halfATurn() {
         p.look(0)
         p.look(1)
     }
-    check(p.words.all { it == Keep.Word.SAME } && !p.keep.lost) { "${p.words}" }
+    check(p.words.all { it == DriftTracker.Word.SAME } && !p.keep.lost) { "${p.words}" }
 }
 
 /** Moving the origin of tracking must not change a correction at the same physical hand. */
@@ -1102,7 +1102,7 @@ private fun sameHandInAnotherFrame() {
             p.t = p.keep.next
             val old = p.keep.move
             val word = p.keep.take(p.t, burst, eye, k to wall)
-            if (word == Keep.Word.SLIPPED) {
+            if (word == DriftTracker.Word.SLIPPED) {
                 val hip = add(eye, vec(.0, -.6, .0))
                 val off = norm(sub(hip, old.at(p.keep.move.back().at(hip))))
                 check(abs(off - p.keep.shift) < 1e-8) {
@@ -1141,7 +1141,7 @@ private fun emptyAfterGap() {
         List(9) {
             check(p.keep.wants(0, now))
             now += 4
-            check(p.keep.take(now, emptyList(), HEAD) == Keep.Word.NOTHING)
+            check(p.keep.take(now, emptyList(), HEAD) == DriftTracker.Word.NOTHING)
             val wait = (1..200).first { p.keep.wants(0, now + it) }
             check(p.keep.wants(1, now + wait))
             now += wait
@@ -1150,7 +1150,7 @@ private fun emptyAfterGap() {
     check(waits == listOf(3, 3, 6, 12, 24, 48, 80, 80, 80)) { "$waits" }
     check(!p.keep.lost)
     p.t = now
-    check(p.look(0) == Keep.Word.SAME)
+    check(p.look(0) == DriftTracker.Word.SAME)
     check(p.keep.wants(1, p.t + 3)) { "The second station must still get a quick look" }
 }
 
@@ -1161,7 +1161,7 @@ private fun secondInPassing() {
     val t = p.t + 3
     check(!p.keep.wants(0, t) && p.keep.wants(1, t)) { "the one chance to see both was missed" }
     // The player turned away while the cameras were opening. Respect the backoff.
-    check(p.keep.take(t, emptyList(), HEAD) == Keep.Word.NOTHING)
+    check(p.keep.take(t, emptyList(), HEAD) == DriftTracker.Word.NOTHING)
     check(!p.keep.wants(1, t + 3))
     p.look(0)
     check(p.keep.wants(1, p.t + 3))
@@ -1314,12 +1314,12 @@ private fun wallAfterRecall(survey: Known) {
     val glance = Glance(placed)
     val room = checkNotNull(glance.against(survey, listOf(listOf(wall))))
     val view = room.view(pose(actual), cut)
-    fun look(push: Double): Keep.Word {
+    fun look(push: Double): DriftTracker.Word {
         val at = add(actual.at(body.p), vec(push, .0, .0))
         val seen = List(3) { Glimpse(0, actual.p, .0, at, first.r, .0, .2) }
         val result = checkNotNull(room.match(listOf(0 to view), seen))
         check(abs(result.second.yaw / DEG - .4) < .15) { "the placement was applied twice" }
-        val keep = Keep(placed, .0, actual.p)
+        val keep = DriftTracker(placed, .0, actual.p)
         if (push == .0) {
             fun checkFit(yaw: Double, sd: Double, reason: String) {
                 val fit = Backing(yaw, result.second.place, 80, sd, .012)
@@ -1333,8 +1333,8 @@ private fun wallAfterRecall(survey: Known) {
         if (push == .0) check(keep.backgroundStatus == "used")
         return keep.take(4.0, seen, actual.p, result)
     }
-    check(look(.0) == Keep.Word.SAME)
-    check(look(.18) == Keep.Word.PUSHED)
+    check(look(.0) == DriftTracker.Word.SAME)
+    check(look(.18) == DriftTracker.Word.PUSHED)
 
     // A new appearance can be registered directly against two centres after a world jump.
     val pair =
@@ -1346,7 +1346,7 @@ private fun wallAfterRecall(survey: Known) {
             .0,
         )
     val saved = listOf(listOf(wall), emptyList())
-    val live = Kept(Unit, pair, .0, Move.NONE.p)
+    val live = TrackedFit(Unit, pair, .0, Move.NONE.p)
     live.keep.leap(1.0, actual)
     fun burst(k: Int): List<Glimpse> {
         val at = actual * pair.bodies[k]
@@ -1390,7 +1390,7 @@ private fun wallAfterRecall(survey: Known) {
     // The incoming placement may already contain an error. It must not enter the new view.
     val guess = Move(rot(.0, .12 * DEG, .0), vec(.006, .0, .0)) * actual
     val biased = Known(pair.rig, pair.shape, pair.bodies.map { guess * it }, pair.fat, .0)
-    val after = Keep(biased, .0, actual.p)
+    val after = DriftTracker(biased, .0, actual.p)
     after.take(1.0, burst(1), actual.p)
     after.take(6.0, burst(0), actual.p)
     val original = checkNotNull(after.toSurvey(pair, 0))
@@ -1459,7 +1459,7 @@ private fun afterSleep() {
             .0,
             handSpread = .018,
         )
-    val old = Kept(Unit, survey, 2.0, HEAD)
+    val old = TrackedFit(Unit, survey, 2.0, HEAD)
     val prior = old.keep.error(420.0, HEAD)
     check(old.resume(survey, 420.0, HEAD))
     val error = old.keep.estimate(420.0, HEAD)
@@ -1478,12 +1478,12 @@ private fun afterSleep() {
     check(old.keep.seen == 2.0)
     old.unmoved(422.0, 0)
     check(!old.checking && !old.byMap && old.keep.seen == 422.0)
-    val recent = Kept(Unit, survey, 1.0, HEAD)
+    val recent = TrackedFit(Unit, survey, 1.0, HEAD)
     for (t in listOf(3.0, 6.0, 9.0)) {
         check(recent.resume(survey, t, HEAD))
         check(recent.keep.seen == 1.0 && recent.checking)
     }
     recent.recheck(11.0)
     check(!recent.resume(survey, 12.0, HEAD))
-    check(!Kept(Unit, survey, 1.0, HEAD, rough).resume(survey, 2.0, HEAD))
+    check(!TrackedFit(Unit, survey, 1.0, HEAD, rough).resume(survey, 2.0, HEAD))
 }

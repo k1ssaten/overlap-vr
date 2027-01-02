@@ -57,7 +57,7 @@ internal fun captureStateChecks() {
     begin(newVisit)
     val key = checkNotNull(capture.queueWrite { pairs++ })
     val result = Measurement(mounts, 15.0, room.fit)
-    val pictures = Seen("home", sight, tried = mounts)
+    val pictures = RetainedSweep("home", sight, tried = mounts)
     capture.withdraw(newVisit, "home")
     check(!capture.written(key, true) && capture.replacing)
     check(state.undoRemoval(result, null, pictures, room) { mounts })

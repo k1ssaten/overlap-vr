@@ -1,6 +1,6 @@
 package io.github.haor.overlap
 
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.PendingSweep
 import io.github.haor.overlap.core.Sightings
 
@@ -13,8 +13,8 @@ class AnswerState {
 
     fun install(
         f: Found,
-        tracker: Kept<Found>?,
-        crops: Seen?,
+        tracker: TrackedFit<Found>?,
+        crops: RetainedSweep?,
         count: Int,
         measured: Boolean,
         fromRecovery: Boolean = false,
@@ -34,7 +34,7 @@ class AnswerState {
 
     fun loadPictures(record: PendingSweep, clock: () -> Double): Boolean {
         if (!capture.loading) return false
-        val loaded = Seen("", record.sight, offline = record)
+        val loaded = RetainedSweep("", record.sight, offline = record)
         val result = Measurement(record.count, clock())
         if (capture.replacing) {
             capture.loadedPictures(loaded, result)
@@ -101,12 +101,12 @@ class AnswerState {
         search.restartLooks()
     }
 
-    fun clear(retry: Seen?, clock: () -> Double) {
+    fun clear(retry: RetainedSweep?, clock: () -> Double) {
         fit.clear(archive.withdrawn(retry, clock) ?: Measurement())
         resetSearch()
     }
 
-    fun worldChanged(at: Double?, sleep: Boolean, carry: Boolean, retry: Seen?, clock: () -> Double) {
+    fun worldChanged(at: Double?, sleep: Boolean, carry: Boolean, retry: RetainedSweep?, clock: () -> Double) {
         fit.worldChanged(at, sleep, carry, archive.withdrawn(retry, clock))
         resetSearch()
     }
@@ -119,7 +119,7 @@ class AnswerState {
         return old
     }
 
-    fun restoreAfterSleep(saved: Measurement, tracking: Kept<Found>) {
+    fun restoreAfterSleep(saved: Measurement, tracking: TrackedFit<Found>) {
         fit.restoreAfterSleep(saved, tracking)
         search.end()
     }
@@ -171,8 +171,8 @@ class AnswerState {
 
     fun undoRemoval(
         result: Measurement,
-        tracker: Kept<Found>?,
-        pictures: Seen?,
+        tracker: TrackedFit<Found>?,
+        pictures: RetainedSweep?,
         remembered: Survey?,
         current: () -> List<Station>,
     ): Boolean {

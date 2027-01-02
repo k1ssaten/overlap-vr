@@ -16,7 +16,7 @@ val Known.handSD
     get() = handSpread ?: sqrt(initialVariance ?: .0)
 
 /** Keep corrections relative to the original fit, even after a change of tracking frame. */
-class Kept<T>(
+class TrackedFit<T>(
     first: T,
     private val known: Known,
     now: Double,
@@ -27,7 +27,7 @@ class Kept<T>(
     var first = first
         private set
 
-    /** Add late stations in the original frame. Keep still applies its whole correction once. */
+    /** Add late stations in the original frame. DriftTracker still applies its whole correction once. */
     fun extend(place: (T, Recall.Result) -> T?): Boolean {
         if (recovery == null || keep.lost) return false
         first = place(first, recovery) ?: return false
@@ -44,7 +44,7 @@ class Kept<T>(
         k in indices && k !in known.seen && norm(sub(place, known.bodies[k].p)) < Live.MAX_SD
 
     private val started = System.nanoTime()
-    val keep = Keep(known, now, head, recovery, tracking)
+    val keep = DriftTracker(known, now, head, recovery, tracking)
     /** The clock must advance even if no station comes into view. */
     val needsSurvey
         get() = !provisional && !checking && keep.needsSurvey((System.nanoTime() - started) * 1e-9)
@@ -57,7 +57,7 @@ class Kept<T>(
     val glance = Glance(known)
     private var beforeGap: Move? = null
 
-    /** Where the stations of [Keep.unseen] stand in the places of [first]. */
+    /** Where the stations of [DriftTracker.unseen] stand in the places of [first]. */
     val unseen
         get() = keep.unseen.map { known.bodies[it].p }
 
@@ -109,17 +109,17 @@ class Kept<T>(
         stations.filter { keep.wants(it, time()) }.associateWith { keep.body(it) }
 
     class Check(
-        val word: Keep.Word,
+        val word: DriftTracker.Word,
         val sd: Double,
         val uncertain: Boolean,
         val afterGap: Boolean,
         val change: Move?,
     ) {
         val rollback
-            get() = word == Keep.Word.PUSHED
+            get() = word == DriftTracker.Word.PUSHED
 
         val renew
-            get() = rollback || word == Keep.Word.SLIPPED
+            get() = rollback || word == DriftTracker.Word.SLIPPED
     }
 
     /** A sighting can shift the estimate without resolving the gap. */
@@ -132,16 +132,16 @@ class Kept<T>(
     ): Check {
         if (survey != null && !checking) keep.placed(survey)
         val word = keep.take(now, seen, head, background)
-        val accepted = word == Keep.Word.SAME || word == Keep.Word.SLIPPED
+        val accepted = word == DriftTracker.Word.SAME || word == DriftTracker.Word.SLIPPED
         // hurry discarded all pre-gap looks. A new pair can also settle the gap itself.
         if (survey != null && accepted) keep.refine(survey, head)
         val estimate = keep.estimate(now, head)
         val before = beforeGap
         val change =
             when (word) {
-                Keep.Word.NOTHING,
-                Keep.Word.LOST,
-                Keep.Word.PUSHED -> null
+                DriftTracker.Word.NOTHING,
+                DriftTracker.Word.LOST,
+                DriftTracker.Word.PUSHED -> null
                 else -> before?.let { keep.body(0) * it.back() }
             }
         if (keep.lost) byMap = false

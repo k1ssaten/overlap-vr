@@ -1,7 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.AskedLook
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Move
 
 internal fun returnSearchChecks() {
@@ -21,13 +21,13 @@ internal fun returnSearchChecks() {
     search.observed(task, task.search, paired = true)
     search.foundByRoom(task, task.search)
     val eye = doubleArrayOf(.0, 1.5, .0)
-    state.install(wall, Kept(wall, room.known, 2.0, eye), null, 2, true, fromRecovery = true)
+    state.install(wall, TrackedFit(wall, room.known, 2.0, eye), null, 2, true, fromRecovery = true)
     search.endWatch(task, false)
     check(search.revisit === task && state.view().recallStation.isEmpty())
     check(state.view().usableFit === wall && state.fit.recovered && !search.watching)
     val station = room.fit.moved("awake", Move(Move.NONE.r, doubleArrayOf(.01, .0, .0)))
     search.observed(task, task.search, paired = true)
-    state.install(station, Kept(station, room.known, 3.0, eye), null, 2, true, fromRecovery = true)
+    state.install(station, TrackedFit(station, room.known, 3.0, eye), null, 2, true, fromRecovery = true)
     check(search.revisit == null && state.view().usableFit === station)
     check(station.surveyId === wall.surveyId && state.archive.survey === room)
 

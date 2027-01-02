@@ -11,7 +11,7 @@ class SweepArchive {
     var survey: Survey? = null
         private set
     @Volatile
-    var seen: Seen? = null
+    var seen: RetainedSweep? = null
         private set
     @Volatile
     var unanswered: SurveyReview? = null
@@ -46,7 +46,7 @@ class SweepArchive {
         outdated = true
     }
 
-    internal fun loadPictures(pictures: Seen) {
+    internal fun loadPictures(pictures: RetainedSweep) {
         seen = pictures
         storage = SweepStorage.SAVED
     }
@@ -67,7 +67,7 @@ class SweepArchive {
         storage = SweepStorage.FAILED
     }
 
-    fun undoRemoval(pictures: Seen?, remembered: Survey?) {
+    fun undoRemoval(pictures: RetainedSweep?, remembered: Survey?) {
         seen = pictures
         survey = remembered
     }
@@ -78,7 +78,7 @@ class SweepArchive {
         rejected: List<Station>?,
         record: PendingSweep?,
     ) {
-        seen = Seen(
+        seen = RetainedSweep(
             world,
             sight,
             tried = rejected,
@@ -100,12 +100,12 @@ class SweepArchive {
         job.review { true }
     }
 
-    fun beginReview(source: Seen): Seen? {
+    fun beginReview(source: RetainedSweep): RetainedSweep? {
         if (seen !== source) return null
         return source.freshRetry(pending = null).also { seen = it }
     }
 
-    fun reviewed(held: Seen, sight: Sightings, record: PendingSweep?) {
+    fun reviewed(held: RetainedSweep, sight: Sightings, record: PendingSweep?) {
         seen = held.freshRetry(sight = sight, offline = record)
     }
 
@@ -114,7 +114,7 @@ class SweepArchive {
     }
 
     fun solved(
-        retry: Seen,
+        retry: RetainedSweep,
         list: List<Station>,
         now: Double,
         completed: Boolean,
@@ -124,25 +124,25 @@ class SweepArchive {
         seen = retry.afterSolve(list, now, completed, rejection, conflict)
     }
 
-    internal fun installed(crops: Seen?) {
+    internal fun installed(crops: RetainedSweep?) {
         seen = crops ?: seen?.takeIf { it.offline != null }
     }
 
     internal fun listChanged(world: String, sight: Sightings, list: List<Station>) {
-        if (seen == null) seen = Seen(world, sight, tried = list)
+        if (seen == null) seen = RetainedSweep(world, sight, tried = list)
     }
 
-    fun preparePlacement(full: Survey, held: Seen, list: List<Station>): Seen {
+    fun preparePlacement(full: Survey, held: RetainedSweep, list: List<Station>): RetainedSweep {
         survey = full
         return held.freshRetry(tried = list, placing = true, conflict = null, rejection = null)
     }
 
     fun place(
-        pending: Seen,
+        pending: RetainedSweep,
         session: StationSession,
         now: Double,
-        beforeInstall: (Seen) -> Unit = {},
-    ): Seen {
+        beforeInstall: (RetainedSweep) -> Unit = {},
+    ): RetainedSweep {
         val placed = pending.placed(session, now)
         beforeInstall(placed)
         seen = placed
@@ -167,7 +167,7 @@ class SweepArchive {
     }
 
     /** Only a saved sweep supplies a count while another placement is pending. */
-    internal fun withdrawn(retry: Seen?, clock: () -> Double): Measurement? {
+    internal fun withdrawn(retry: RetainedSweep?, clock: () -> Double): Measurement? {
         val waiting = retry?.offline?.let { Measurement(it.count, clock()) }
         seen = retry
         return waiting

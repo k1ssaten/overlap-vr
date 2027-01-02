@@ -77,7 +77,7 @@ internal fun recallChecks() {
         one.best.stations == listOf(0) && norm(sub(one.best.by.at(head), camera)) < .001,
     )
     check("one station is not a pair", !one.paired && one.ways.size == 1)
-    val keep = Kept(Unit, back.placed(one), 4.4, camera, one).keep
+    val keep = TrackedFit(Unit, back.placed(one), 4.4, camera, one).keep
     check("only the missing station is due early", keep.wants(1, 8.0) && !keep.wants(0, 8.0))
     check("a lone mount retains yaw uncertainty", keep.error(4.4, camera) >= one.sd)
     check(
@@ -109,7 +109,7 @@ internal fun recallChecks() {
     val at = pose(6.0, facing(seated, mount.p))
     val away = pose(6.0, facing(seated, vec(-1.0, 1.0, .0)))
     val survey = room(mount, right)
-    val placed = Kept(Unit, survey.known, .0, head)
+    val placed = TrackedFit(Unit, survey.known, .0, head)
     check(placed.resume(survey.known, 5.0, seated))
     val mapped = RecallTrigger(listOf(.1, .0), placed::shows)
     check(!RecallTrigger(listOf(.1, .0)).due(at, false, survey) { true })
@@ -201,7 +201,7 @@ internal fun recallChecks() {
         check(first.spread.placement >= .055 && first.sd == hypot(sd, first.spread.placement))
         val pair = checkNotNull(burst(right, 5.0, search))
         check(pair.sd == maxOf(sd, pair.spread.placement))
-        val fixed = Kept(Unit, search.placed(pair), 5.4, camera, pair)
+        val fixed = TrackedFit(Unit, search.placed(pair), 5.4, camera, pair)
         val estimate = fixed.keep.estimate(5.4, camera)
         check(!estimate.uncertain && estimate.sd >= sd && estimate.placementSD > .0)
     }

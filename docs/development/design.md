@@ -11,7 +11,7 @@ from the same update. Start at X. Check the rows below it that use its output.
 | C Track the headset frame | World, Pause, Leap | | + | X | | | | | | | | | |
 | D Find stations | CameraMeasure, Sightings | | + | + | X | | | | | | | | |
 | E Measure their positions | Answer, Live, Solver | | + | + | + | X | | | | | | | |
-| F Check and correct the measurement | Answer, Kept, Keep | + | + | + | | + | X | | | | | | |
+| F Check and correct the measurement | Answer, TrackedFit, DriftTracker | + | + | + | | + | X | | | | | | |
 | G Connect to the PC and send the fit | Host, Link, Batches, Replies | + | + | + | | + | + | X | | | | | |
 | H Identify the SteamVR stations | align.picker | | | | | + | + | + | X | | | | |
 | I Move devices between worlds | Aligner, driver | | | + | | | + | + | + | X | | | |
@@ -45,6 +45,10 @@ from an earlier update.
 - Only `World` can change the room. `Answer` can request a new room if
   motion invalidates pictures in use. Keep the original fit across a jump
   only if the measured change spans the end of the old frame.
+- `AnswerState` coordinates the placement (`FitState`), retained survey
+  (`SweepArchive`), visit handoff (`CaptureState`) and search (`ReturnSearch`).
+  Under `outgoing`, readers see live values. Other readers see one `AnswerView`.
+  Publish changes only when the outermost operation ends.
 - `Answer` publishes the fit, count and measurement time together. A visit
   can resume for 180 s. For a confirmed list, reuse the same crops to
   correct the fit for up to 60 s. The limit is 120 s if there are more
@@ -80,7 +84,7 @@ Append class names to limit the list. W and R show writes and reads in the
 compiled app and logic modules. To check the owners above, run the following command.
 
 ```sh
-python3 tools/state.py --summary Hub Safety World Answer Link Ask Seen Replies Batches HeadPoses PoseService
+python3 tools/state.py --summary Hub Safety World Answer AnswerPublication AnswerState FitState SweepArchive CaptureState ReturnSearch RetainedSweep Link Ask Replies Batches HeadPoses PoseService
 ```
 
 The summary counts mutable fields and the methods that write to each field.

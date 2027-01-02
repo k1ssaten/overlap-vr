@@ -1483,7 +1483,7 @@ class Live(
         val fat = 6 + 3 * layout.size
         val head = r.used.maxBy { it.second.pose.t }.second.pose.p
         val radius = accuracy(r, head)
-        // The fit conditions on one camera and one housing. Keep and the PC
+        // The fit conditions on one camera and one housing. DriftTracker and the PC
         // must also see the uncertainty that survives those choices. These
         // estimates share the same fit, so take the larger RMS, not their sum.
         val spread = r.solution.handSpread(head)?.let { maxOf(it, (radius?.handError ?: .0) / P80) }

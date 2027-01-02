@@ -2,7 +2,7 @@ package io.github.haor.overlap
 
 import io.github.haor.overlap.core.Backdrop
 import io.github.haor.overlap.core.BackdropMemory
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Move
@@ -108,7 +108,7 @@ class Survey(
     }
 
     /** SteamVR can finish listing the room after recall has already placed the first pair. */
-    fun grow(k: Kept<Found>, session: StationSession): Boolean {
+    fun grow(k: TrackedFit<Found>, session: StationSession): Boolean {
         val listed = session.measurement ?: return false
         // The mount that was moved adds nothing while SteamVR still has its old place.
         val excluded = excluded(listed)
@@ -181,7 +181,7 @@ class Survey(
             ways.drop(1),
             if (ways.size > 1) .0 else answer.margin,
             reliable,
-            // The PC checks station geometry here. Keep sends the hand error as trackingSD.
+            // The PC checks station geometry here. DriftTracker sends the hand error as trackingSD.
             fit.sd,
             at,
             bodies = bodies,

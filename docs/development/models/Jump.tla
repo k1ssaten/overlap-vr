@@ -6,7 +6,7 @@ vars == <<epoch, look, crossed, checked, beforeGap, say, stale>>
 
 \* Hub.kt. Start with a confirmed measurement. A known
 \* rigid change transfers it. If Leap cannot resolve the change, only a
-\* new observation can verify it. Keep.kt. hurry and leap advance epoch.
+\* new observation can verify it. DriftTracker.kt. hurry and leap advance epoch.
 Init == /\ epoch = 0 /\ look = -1 /\ checked = TRUE /\ beforeGap = FALSE
         /\ say = TRUE /\ stale = FALSE /\ crossed = FALSE
 Change(kind) ==

@@ -456,7 +456,7 @@ class Recall(
         }
     }
 
-    /** The old survey contributes its uncertainty once. Keep adds only subsequent drift. */
+    /** The old survey contributes its uncertainty once. DriftTracker adds only subsequent drift. */
     fun placed(answer: Result) =
         Known(
             known.rig,

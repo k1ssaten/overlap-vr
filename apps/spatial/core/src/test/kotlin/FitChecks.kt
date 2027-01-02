@@ -59,7 +59,7 @@ internal fun lateJudgement() {
     live.halves[0] = .5
     check("a live survey would still ask for more views", !live.sound)
     val progress = (answer() as LateAnswer.Ready).progress
-    val keep = Keep(progress.known!!, .0, Move.NONE.p)
+    val keep = DriftTracker(progress.known!!, .0, Move.NONE.p)
     check(
         "a late sweep can restore tracking but must ask for a better measurement",
         progress.trackable && !keep.exact && !keep.estimate(.0, Move.NONE.p).uncertain,
@@ -92,7 +92,7 @@ internal fun uncertainTurn() {
     c.fill(0.0)
     c[0] = (PI / 180) * (PI / 180)
     check("small station error does not imply a steady room", !live.sound)
-    fun initial() = Keep(live.known()!!, 0.0, Move.NONE.p).error(0.0, Move.NONE.p)
+    fun initial() = DriftTracker(live.known()!!, 0.0, Move.NONE.p).error(0.0, Move.NONE.p)
     val far = initial()
     check("hand spread includes the reach of the arm", r.solution.handSpread(Move.NONE.p)!! > .046)
     // The same yaw uncertainty about the user is harmless at that point.

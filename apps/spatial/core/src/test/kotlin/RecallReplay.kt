@@ -57,7 +57,7 @@ class RecallReplay(private val known: Known, key: DoubleArray, net: Net) {
             if (withdrawn) break
             if (answer == null) continue
             val expected = if (samples.isEmpty()) listOf(first) else listOf(first, id)
-            val keep = Keep(search.placed(answer), p.t, pose.p)
+            val keep = DriftTracker(search.placed(answer), p.t, pose.p)
             if (!answer.paired) keep.recalled(answer.best.stations.single())
             fun error(way: Recall.Way): Double {
                 val square =

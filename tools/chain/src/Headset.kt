@@ -83,7 +83,7 @@ private class Headset(val host: Host, val early: Boolean, val watch: Watch) {
     private var layout = emptyList<Station>()
     private var sight: Sightings? = null
     private var found: Found? = null
-    private var keep: Keep? = null
+    private var keep: DriftTracker? = null
     private var attempted = false
     private var solving: FutureTask<Progress?>? = null
     private var offline = false
@@ -233,7 +233,7 @@ private class Headset(val host: Host, val early: Boolean, val watch: Watch) {
                     bodies = bodiesOf(p),
                     at = bootTime(),
                 )
-            keep = p.known?.let { Keep(it, f.at, h.p) }
+            keep = p.known?.let { DriftTracker(it, f.at, h.p) }
             found = f
             tell(f)
             nextState = .0

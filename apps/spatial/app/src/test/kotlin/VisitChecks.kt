@@ -8,7 +8,7 @@ import io.github.haor.overlap.core.Gaze
 import io.github.haor.overlap.core.Glimpse
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.ImageSize
-import io.github.haor.overlap.core.Kept
+import io.github.haor.overlap.core.TrackedFit
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.LensSurvey
 import io.github.haor.overlap.core.Live
@@ -308,7 +308,7 @@ private fun visits(work: (() -> Unit) -> Unit) {
     views.capture(null, opposite, picture(opposite))
     work(views.extraction())
     val saved = PendingSweep(sight, 2, .0, 1.55, job.surroundings())
-    val waiting = Seen("home", sight, pending = job, offline = saved)
+    val waiting = RetainedSweep("home", sight, pending = job, offline = saved)
     var placed = 0
     val result =
         job.review({
@@ -345,7 +345,7 @@ private fun visits(work: (() -> Unit) -> Unit) {
 }
 
 /** Repeated changes of world preserve the survey, never the old placement. */
-private fun afterTwoSleeps(first: Seen, opposite: Pose) {
+private fun afterTwoSleeps(first: RetainedSweep, opposite: Pose) {
     var saved = first
     repeat(2) { sleep ->
         saved = saved.freshRetry(placing = true, tried = listOf(Station("new", 2, Move.NONE)))
@@ -396,9 +396,9 @@ private fun lateStations(result: Recall.Result) {
     val head = vec(.0, 1.6, .0)
     val hand = vec(.4, 1.2, -.5)
     val placed = Recall(known).placed(result)
-    fun start(n: Int): Kept<Found> {
+    fun start(n: Int): TrackedFit<Found> {
         val first = checkNotNull(survey.place("wake", result, list.take(n), at = 5.0))
-        return Kept(first, placed, 5.0, head, result)
+        return TrackedFit(first, placed, 5.0, head, result)
     }
     fun atHand(f: Found, live: List<Station> = f.list) =
         settle(live.map { it.at }, f.stations.map { it.at }, .3).at(hand)
@@ -438,7 +438,7 @@ private fun lateStations(result: Recall.Result) {
     // A mount that was moved, but is still listed at its old place, must not hold back the last one.
     val reduced = checkNotNull(survey.afterPush(2, list))
     val short = checkNotNull(reduced.place("wake", result, list.take(2), at = 5.0))
-    val without = Kept(short, Recall(reduced.known).placed(result), 5.0, head, result)
+    val without = TrackedFit(short, Recall(reduced.known).placed(result), 5.0, head, result)
     check(!reduced.grow(without, StationSession(list.take(3))))
     check(reduced.grow(without, StationSession(list)) && without.first.misplaced == "s2")
     check(without.first.stations.map { it.id } == listOf("s0", "s1", "s3"))

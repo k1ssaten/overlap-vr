@@ -108,7 +108,7 @@ internal fun updateOrderChecks() {
     for (job in Action.entries) check(!job.pausesRecall(open = true, window = false))
 
     // Replay the same opportunities with and without an update, including the real pause
-    // between openings. Keep can still use a slot that recall would otherwise have taken.
+    // between openings. DriftTracker can still use a slot that recall would otherwise have taken.
     class Camera {
         val limit = Openings()
         var count = 0
