@@ -1,12 +1,14 @@
 package words
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"strings"
 
 	"github.com/k1ssaten/overlap-vr/apps/desktop/core/align"
 	"github.com/k1ssaten/overlap-vr/apps/desktop/core/engine"
+	"github.com/k1ssaten/overlap-vr/apps/desktop/core/setup"
 )
 
 const enough = 2 // stations for an alignment
@@ -683,17 +685,7 @@ func (l Lang) headsetOff(s engine.Setup) Page {
 }
 
 // streamer is the name that users know of the app that brings the headset into SteamVR.
-func streamer(driver string) string {
-	switch strings.ToLower(driver) {
-	case "pico":
-		return "PICO Connect"
-	case "virtualdesktop":
-		return "Virtual Desktop"
-	case "alvr_server":
-		return "ALVR"
-	}
-	return driver
-}
+func streamer(driver string) string { return cmp.Or(setup.Streamer(driver), driver) }
 
 // several has the names of some drivers. A long list ends with their number.
 func (l Lang) several(names string, most int) string {
@@ -887,9 +879,9 @@ func (l voice) note(all engine.Status) *Note {
 		case v.FloorComparedToHeadset:
 			return &Note{Text: l.t("SteamVR 地面偏低约 %d 厘米，可重新串流恢复。", "The SteamVR floor is about %d cm too low. Restart the stream to correct it.", "SteamVR の床が約 %d cm 低めです。ストリーミングの再開で直せます。", "SteamVR 바닥이 약 %dcm 낮습니다. 스트리밍을 다시 시작해 맞출 수 있습니다.", cm)}
 		case up:
-			return &Note{Text: l.t("地面比上次高约 %d 厘米，可在 PICO 安全边界中重设。", "The floor is about %d cm higher than last time. You can reset it in the PICO boundary settings.", "床が前回より約 %d cm 高くなりました。PICO の境界設定で再設定できます。", "바닥이 지난번보다 약 %dcm 높아졌습니다. PICO 안전 경계에서 다시 설정할 수 있습니다.", cm)}
+			return &Note{Text: l.t("地面比上次高约 %d 厘米，可在 %s 安全边界中重设。", "The floor is about %d cm higher than last time. You can reset it in the %s boundary settings.", "床が前回より約 %d cm 高くなりました。%s の境界設定で再設定できます。", "바닥이 지난번보다 약 %dcm 높아졌습니다. %s 안전 경계에서 다시 설정할 수 있습니다.", cm, maker)}
 		}
-		return &Note{Text: l.t("地面比上次低约 %d 厘米，可在 PICO 安全边界中重设。", "The floor is about %d cm lower than last time. You can reset it in the PICO boundary settings.", "床が前回より約 %d cm 低くなりました。PICO の境界設定で再設定できます。", "바닥이 지난번보다 약 %dcm 낮아졌습니다. PICO 안전 경계에서 다시 설정할 수 있습니다.", cm)}
+		return &Note{Text: l.t("地面比上次低约 %d 厘米，可在 %s 安全边界中重设。", "The floor is about %d cm lower than last time. You can reset it in the %s boundary settings.", "床が前回より約 %d cm 低くなりました。%s の境界設定で再設定できます。", "바닥이 지난번보다 약 %dcm 낮아졌습니다. %s 안전 경계에서 다시 설정할 수 있습니다.", cm, maker)}
 	}
 	return nil
 }
@@ -929,12 +921,11 @@ func (l Lang) driver(all engine.Status) Link {
 	return x
 }
 
-func (l Lang) model(v align.View) string {
-	if v.Headset != "" {
-		return v.Headset
-	}
-	return "PICO"
-}
+// maker is the name that users know of the headset. The headset tells only its model, which can be a code such as B3110.
+// A second kind of headset needs its name here.
+const maker = "PICO"
+
+func (l Lang) model(v align.View) string { return cmp.Or(v.Headset, maker) }
 
 func (l Lang) headset(v align.View) Link {
 	x := Link{Name: l.t("头显", "Headset", "ヘッドセット", "헤드셋"), State: Open, Here: v.Linked}

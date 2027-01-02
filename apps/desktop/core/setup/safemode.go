@@ -42,12 +42,7 @@ func recovery(settings object, external []string, last string) Recovery {
 				continue
 			}
 		} else {
-			switch strings.ToLower(name) {
-			case "pico", "virtualdesktop", "alvr_server":
-			default:
-				continue
-			}
-			if part["enable"] == false {
+			if Streamer(name) == "" || part["enable"] == false {
 				continue
 			}
 		}
