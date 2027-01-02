@@ -2,6 +2,7 @@
 def lib = new File(gradle.gradleHomeDir, 'lib')
 def runtime = fileTree(lib) { include 'kotlin-stdlib-*.jar', 'gson-*.jar' }
 def app = file('../../apps/spatial/app/src/main/kotlin')
+def logic = file('../../apps/spatial/logic/src/main/kotlin')
 def core = fileTree('../../apps/spatial/core/src/main/kotlin') { include '*.kt' }
 
 tasks.register('headset', JavaExec) {
@@ -18,15 +19,12 @@ tasks.register('headset', JavaExec) {
         def memory = new File(app, 'Memory.kt').readLines('UTF-8')
             .takeWhile { !it.startsWith('data class AllowedPC') }
             .findAll { !it.startsWith('import android') }
-        // Measure counts outlines, but the rest of Picture needs the spatial display.
-        def outlined = new File(app, 'Picture.kt').readLines('UTF-8')
-            .dropWhile { !it.startsWith('val Target.outlined') }
-            .takeWhile { !it.isBlank() }
         def rejection = new File(app, 'Answer.kt').readLines('UTF-8')
             .findAll { it.startsWith('internal enum class Rejection ') }
-        wire.setText((memory + outlined + rejection).join('\n') + "\nconst val HEADSET_VERSION = \"$version\"\n", 'UTF-8')
+        wire.setText((memory + rejection).join('\n') + "\nconst val HEADSET_VERSION = \"$version\"\n", 'UTF-8')
         args '-no-stdlib', '-no-reflect', '-jvm-target', '17', '-classpath', runtime.asPath,
             '-d', new File(out, 'headset.jar'), wire, new File(app, 'Host.kt'), new File(app, 'Measure.kt')
+        args new File(logic, 'Picture.kt'), new File(logic, 'Placement.kt')
         args core.files
         args fileTree('src') { include '*.kt' }.files
     }

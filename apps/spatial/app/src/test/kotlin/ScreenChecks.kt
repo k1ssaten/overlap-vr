@@ -36,7 +36,6 @@ private val pages = mutableSetOf<WindowPage>()
 
 /** Plain JVM entry point. The only app resources needed here are the names in R.jar. */
 fun main() {
-    logicChecks()
     updateResults()
     updateOrderChecks()
     cameraTurnChecks()

@@ -22,7 +22,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-internal fun logicChecks() {
+fun main() {
     installTimeouts()
     placement()
     finishBar()
@@ -33,6 +33,7 @@ internal fun logicChecks() {
     leading()
     ringLook()
     waitingRoomChecks()
+    println("Logic checks passed")
 }
 
 private fun expect(actual: Any?, expected: Any?) {

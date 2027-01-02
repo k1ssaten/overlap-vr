@@ -74,10 +74,10 @@ replace or discard a fit.
 
 ## Check a change
 
-In `apps/spatial`, run `./gradlew :core:checks :app:compileHeadsetDebugKotlin`.
+In `apps/spatial`, run `./gradlew :core:checks :logic:checks :app:compileHeadsetDebugKotlin`.
 From the repository root, run `python3 tools/state.py` with JDK 17.
 Append class names to limit the list. W and R show writes and reads in the
-compiled app. To check the owners above, run the following command.
+compiled app and logic modules. To check the owners above, run the following command.
 
 ```sh
 python3 tools/state.py --summary Hub Safety World Answer Link Ask Seen Replies Batches HeadPoses PoseService

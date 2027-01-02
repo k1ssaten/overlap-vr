@@ -18,22 +18,28 @@ import sys
 
 
 PACKAGE = "io.github.haor.overlap."
-APP = Path(__file__).resolve().parents[1] / "apps/spatial/app"
-ROOT = APP / "build/tmp/kotlin-classes"
-CLASSES = ROOT / "headsetDebug" / PACKAGE.rstrip(".").replace(".", "/")
+SPATIAL = Path(__file__).resolve().parents[1] / "apps/spatial"
+CLASSES = (
+    Path("app/build/tmp/kotlin-classes/headsetDebug"),
+    Path("logic/build/classes/kotlin/main"),
+)
 
 
 def inventory(owners=()):
-    files = sorted(p.name for p in CLASSES.glob("*.class"))
-    if not files:
-        sys.exit("Run :app:compileHeadsetDebugKotlin in apps/spatial first.")
+    files = []
+    for root in CLASSES:
+        folder = SPATIAL / root / PACKAGE.rstrip(".").replace(".", "/")
+        classes = sorted(p.relative_to(SPATIAL) for p in folder.glob("*.class"))
+        if not classes:
+            sys.exit("Run :app:compileHeadsetDebugKotlin in apps/spatial first.")
+        files.extend(classes)
     javap = Path(os.environ["JAVA_HOME"], "bin", "javap") if "JAVA_HOME" in os.environ else "javap"
     lines = subprocess.check_output(
         [
             javap, "-J-Duser.language=en", "-J-Xmx384m", "-J-XX:ActiveProcessorCount=3",
             "-p", "-c", *files,
         ],
-        cwd=CLASSES,
+        cwd=SPATIAL,
         text=True,
     )
     fields = {}
@@ -107,8 +113,8 @@ def summary(rows):
         counts[source][2] += outside
     files = {
         path.name: path
-        for variant in ("main", "headset")
-        for path in (APP / "src" / variant / "kotlin").glob("*.kt")
+        for source in ("app/src/main", "app/src/headset", "logic/src/main")
+        for path in (SPATIAL / source / "kotlin").glob("*.kt")
     }
     print("Source                 Fields  Writers  Outside  Lines")
     total = [0, 0, 0, 0]

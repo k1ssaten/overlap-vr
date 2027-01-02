@@ -17,7 +17,7 @@ The graphs have finite bounds. One step can represent several calls.
 
 ## Headset checks
 
-From `apps/spatial`, run `./gradlew :core:checks`. This includes `:core:orderChecks`,
+From `apps/spatial`, run `./gradlew :core:checks :logic:checks`. This includes `:core:orderChecks`,
 which can also run separately. It searches the Kotlin decisions used by the app and
 reports the shortest failing paths. A negative control removes the final camera check
 in the test and must detect an expired first picture. No headset or TLC is necessary.

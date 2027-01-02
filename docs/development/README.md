@@ -122,13 +122,13 @@ including the PICO Spatial SDK under [PICO’s own terms](https://developer.pico
 Both [recognition models](../../models/) and the station geometry are in the checkout.
 
 From the repository root, use Python 3 to check the release fixtures and the
-SHA-256 digests of the three assets. Then build the debug APK and run the core and app checks.
+SHA-256 digests of the three assets. Then build the debug APK and run the core, logic and app checks.
 
 ```sh
 python3 .github/tests/release_test.py
 cd apps/spatial
 ./gradlew :app:assembleHeadsetDebug
-./gradlew :core:checks :app:checks
+./gradlew :core:checks :logic:checks :app:checks
 ```
 
 On Windows, run the wrapper in Git Bash. The APK is at

@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "overlap-spatial"
 
-include(":app", ":core")
+include(":app", ":core", ":logic")

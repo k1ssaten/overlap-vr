@@ -80,6 +80,7 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":logic"))
     implementation("com.pico.spatial.ml:securemr:$pico")
     implementation("com.pico.spatial.ml:readback:$pico")
     implementation("com.pico.spatial.core:core:$pico")

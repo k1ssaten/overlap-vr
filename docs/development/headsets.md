@@ -4,6 +4,10 @@ The module `apps/spatial/core` contains the rules: when to look, how to solve, w
 Kotlin without an Android or PICO library. A rule can use a value of the headset, but it must not ask which
 headset it is.
 
+The `:logic` module depends only on `:core`. It contains the calculations for the guide and the room
+display, the update decisions and the files for pending measurements. The Android app supplies
+the device data and draws the results.
+
 Each question about a headset has one answer in one place. You can change one answer without a change to
 the others.
 
