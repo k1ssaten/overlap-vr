@@ -155,8 +155,6 @@ jobs:
         run: |
           npm install --global wrangler@4.165.0
           python3 services/feedback/test_worker.py
-||||||| parent of 7d4fa174 (Keep portable headset logic independent of Android and the PICO SDK)
-        run: ./gradlew --console=plain :core:checks :logic:checks -x :core:orderChecks :app:compileHeadsetDebugKotlin :app:checks
 
   orders:
     runs-on: ubuntu-latest
