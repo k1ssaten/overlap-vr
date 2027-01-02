@@ -368,7 +368,7 @@ func (l voice) say(all engine.Status) Page {
 	case align.Rough:
 		return Page{
 			Title: l.t("头部运动不一致", "Head motion\ndoes not match", "頭の動きが\n一致しません", "머리 움직임 불일치"),
-			Lead:  l.t("请确认 SteamVR 连接的是 %s。", "Make sure that SteamVR is connected to the %s.", "SteamVR が %s に接続しているか確認してください。", "SteamVR이 %s에 연결되어 있는지 확인하세요.", l.model(v)),
+			Lead:  l.t("请确认 SteamVR 连接的是运行 Overlap 的头显。", "Make sure that SteamVR is connected to the headset that runs Overlap.", "SteamVR が、Overlap を実行中のヘッドセットに接続しているか確認してください。", "SteamVR이 Overlap을 실행 중인 헤드셋에 연결되어 있는지 확인하세요."),
 		}
 	case align.NoHeadset:
 		if all.HeadsetBusy {
@@ -924,8 +924,6 @@ func (l Lang) driver(all engine.Status) Link {
 // maker is the name that users know of the headset. The headset tells only its model, which can be a code such as B3110.
 // A second kind of headset needs its name here.
 const maker = "PICO"
-
-func (l Lang) model(v align.View) string { return cmp.Or(v.Headset, maker) }
 
 func (l Lang) headset(v align.View) Link {
 	x := Link{Name: l.t("头显", "Headset", "ヘッドセット", "헤드셋"), State: Open, Here: v.Linked}

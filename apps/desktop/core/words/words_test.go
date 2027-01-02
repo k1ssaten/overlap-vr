@@ -1,6 +1,7 @@
 package words
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -38,6 +39,20 @@ func states(t *testing.T) (all []align.Say) {
 		t.Fatalf("only %d states", len(all))
 	}
 	return all
+}
+
+// The headset tells its model, which can be a code that no user has ever seen.
+func TestNoPageShowsTheModelOfTheHeadset(t *testing.T) {
+	for _, l := range All {
+		for _, say := range states(t) {
+			s := with(align.View{Say: say, Headset: "B3110", Stations: 2, Locked: 2})
+			for _, p := range []Page{For(l, s), ForCard(l, s)} {
+				if text := fmt.Sprintf("%+v", p); strings.Contains(text, "B3110") {
+					t.Errorf("%v %s: %s %s", l, say, p.Title, p.Lead)
+				}
+			}
+		}
+	}
 }
 
 func TestTurnOffTheNamedAddonBeforeStartingSteamVR(t *testing.T) {
