@@ -38,9 +38,9 @@ carry_device    measured                   walk           walk
 turn            measured                   turn           turn
 rough           measured                   stream         stream
 no_steamvr      -                          measure        measure
-no_steamvr      measured                   stream+look    stream
+no_steamvr      measured                   stream         stream
 no_head         -                          measure        measure
-no_head         measured                   stream+look    stream
+no_head         measured                   stream         stream
 second          measured+one               power          power
 early           measured+openhouse         waist          waist
 no_stations     -                          power+measure  measure

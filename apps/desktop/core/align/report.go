@@ -95,8 +95,13 @@ func (a *Aligner) dropLayout() {
 	a.sent = nil
 }
 
+// pictures: a pair is measured, and the headset has not answered yet. It can answer a list with what it has saved.
+func (a *Aligner) pictures() bool {
+	return a.answer == nil && a.state.Locked >= 2 && a.state.Room == a.room
+}
+
 func (a *Aligner) tellLayout() {
-	pictures := a.answer == nil && a.state.Locked >= 2 && a.state.Room == a.room
+	pictures := a.pictures()
 	if !pictures {
 		a.lateList = false
 	}

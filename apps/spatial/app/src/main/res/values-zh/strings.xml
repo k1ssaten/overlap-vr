@@ -18,7 +18,6 @@
     <string name="window_reconnect">重新连接电脑</string>
     <string name="window_reconnect_more">请在电脑上打开 Overlap，并确认头显和电脑在同一网络。</string>
     <string name="window_stream">串流到 SteamVR</string>
-    <string name="window_steps">请串流到 SteamVR，再看向基站。</string>
     <string name="window_stream_only">请串流到 SteamVR。</string>
     <string name="window_syncing">正在同步</string>
     <string name="window_restoring">正在恢复位置</string>
@@ -242,7 +241,6 @@
     <string name="wait_stations_more">基站位置还不稳定，稳定后自动继续。</string>
     <string name="hold_checks">可以继续使用，位置会自动核对。</string>
     <string name="wrong_headset">头部运动不一致</string>
-    <string name="stream_look">串流后，请看向任意一座基站。</string>
     <string name="finish_again">请选择“完成”，再重新测量。</string>
     <string name="one_station_title">仅检测到一座基站</string>
     <string name="one_station_text">SteamVR 未检测到其他基站，请检查电源。</string>

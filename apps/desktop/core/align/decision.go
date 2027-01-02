@@ -131,12 +131,14 @@ func (a *Aligner) decision() decision {
 	d.kept = d.recheck && !a.unsaid && a.state.Awake && a.placementError() > 0 && d.linked && d.running && d.on &&
 		d.placed && d.placement >= 0 && !d.moved && !d.needsLook && !d.remeasure
 	d.changedRoom = a.lastRoom != "" && a.lastRoom != a.room
-	// After a return in another world no answer fits yet. But the headset stands by a room that it knows, so its stations
-	// have the names of SteamVR, and it answers the next list without a look at them.
-	returned := !d.answered && enough && a.state.Known && a.placementError() < lostSD
-	// An error of zero means that the headset does not tell it.
-	d.located = d.linked && a.state.Awake && a.placementError() > 0 && !d.recheck && !d.moved && !d.needsLook && !d.remeasure &&
-		(d.answered && !d.changedRoom && d.placement >= 0 || returned)
+	// An error of zero means that the headset does not tell it. Before the first list it has none: it answers that list with
+	// the pictures of the measurement. After a return in another world the stations have the names of SteamVR, and the
+	// headset answers the next list with its places. Neither needs a look at a station.
+	sd := a.placementError()
+	first := a.pictures() && sd == 0
+	returned := a.pictures() && a.state.Known && sd > 0 && sd < lostSD
+	d.located = d.linked && a.state.Awake && !d.recheck && !d.moved && !d.needsLook && !d.remeasure &&
+		(d.answered && !d.changedRoom && d.placement >= 0 && sd > 0 || returned || first)
 	return d
 }
 

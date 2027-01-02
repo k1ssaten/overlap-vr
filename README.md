@@ -103,7 +103,7 @@ Select **Start measuring**. Look at a base station and move sideways. Measure at
 
 <img src="docs/sync.en.webp" width="100%" alt="Headset on the left, PC on the right: allow background activity, stream to SteamVR, sync">
 
-If a permission prompt appears, select **Allow background activity**. Stream to SteamVR. Then look at any base station until the PC app shows **Synced**.
+If a permission prompt appears, select **Allow background activity**. Then stream to SteamVR. When the positions are aligned, the PC app shows **Synced**.
 
 ### 4. Card in SteamVR
 

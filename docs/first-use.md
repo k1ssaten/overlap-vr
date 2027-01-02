@@ -33,7 +33,7 @@ Get the two files from the [download page](https://github.com/k1ssaten/overlap-v
 
 1. Install SteamVR on the PC. Start it once. Open Overlap. If the driver is missing, select **Install driver**. If the app asks for a restart, restart SteamVR. Later versions of Overlap update the driver automatically.
 2. When the connection request appears on the headset, make sure that the PC shows the same six digits. Select **Allow**. The PC receives the positions of your head and the base stations.
-3. Stream to SteamVR. Then look at any base station. Keep the Overlap window open on the headset while you stream. If you close it, the headset app ends and the sync stops. When you open the app again, it connects automatically and keeps the saved measurement.
+3. Stream to SteamVR. The sync starts automatically. If the app asks for it, look at any base station. Keep the Overlap window open on the headset while you stream. If you close it, the headset app ends and the sync stops. When you open the app again, it connects automatically and keeps the saved measurement.
 4. If the PC shows **Move sideways**, hold a controller or wear a tracker. Look at any base station and move to the left and to the right. Each ring shows a possible position of the controller or tracker.
 
 When the PC shows **Synced** or says that you can keep playing, move the controller or tracker. Make sure that the device in SteamVR is at the position of the actual device.

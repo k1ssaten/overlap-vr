@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"cmp"
 	"io"
 	"log/slog"
 	"math"
@@ -140,7 +141,7 @@ func TestOnlyTheStreamIsMissing(t *testing.T) {
 		change func(s *link.State, heads *link.Heads)
 		look   bool
 	}{
-		"measured, and never compared":  {func(*link.State, *link.Heads) {}, true},
+		"measured, and never compared":  {func(*link.State, *link.Heads) {}, false},
 		"the same room":                 {func(*link.State, *link.Heads) {}, false},
 		"the places have to be checked": {func(_ *link.State, h *link.Heads) { h.Recheck = true }, true},
 		"the places are too old":        {func(s *link.State, _ *link.Heads) { s.SD, s.PlacementSD = .07, new(.06) }, true},
@@ -195,7 +196,8 @@ func TestOnlyTheStreamIsMissing(t *testing.T) {
 		state = &link.State{Awake: true, Room: answer.Room, Step: link.StepIdle, Revision: 1, Locked: len(answer.Stations), SD: .024, PlacementSD: new(.007)}
 		first := name == "measured, and never compared"
 		if first {
-			state.Revision = 0
+			// The headset has pictures of the stations, but no places yet, so it tells no error.
+			state.Revision, state.SD, state.PlacementSD = 0, 0, nil
 		} else {
 			e.Hear(answer)
 		}
@@ -215,12 +217,13 @@ func TestOnlyTheStreamIsMissing(t *testing.T) {
 			}
 			r.SetSteamVR(true)
 			live = true
-			if heads.Room != "" && !x.look {
-				// The headset knows this room, so it answers the list at once.
+			if (heads.Room != "" || first) && !x.look {
+				// The headset has pictures of the stations, or knows this room, so it answers the list at once.
 				run(1)
 				answer = r.Answer(layout)
-				answer.Room, answer.Revision, answer.TrackingSD, answer.SurveySD, answer.PlacementSD = heads.Room, 2, .04, .02, new(.035)
-				state.Revision = 2
+				answer.Room = cmp.Or(heads.Room, answer.Room)
+				answer.Revision, answer.TrackingSD, answer.SurveySD, answer.PlacementSD = 2, .04, .02, new(.035)
+				state.Revision, state.SD, state.PlacementSD = 2, .04, new(.035)
 				e.Hear(answer)
 			}
 		}

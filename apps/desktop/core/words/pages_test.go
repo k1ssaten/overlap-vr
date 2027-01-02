@@ -91,7 +91,7 @@ func TestBothEndsAskForTheSame(t *testing.T) {
 		is := func(s string) bool { return slices.Contains(when, s) }
 		v := align.View{Say: align.Say(f[0]), Stations: 2, Devices: 1, Rival: "driver_spacecalibrator"}
 		if is("measured") {
-			v.Found, v.Locked = 2, 2
+			v.Found, v.Locked, v.Located = 2, 2, true
 		}
 		if is("short") {
 			v.Locked = 4

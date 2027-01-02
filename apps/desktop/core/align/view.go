@@ -93,8 +93,7 @@ type View struct {
 	// A previous measurement belongs to a different headset world. The
 	// background search can start only after SteamVR supplies its list.
 	ChangedRoom bool `json:"-"`
-	// Located: the headset still stands by the places of the stations. The sync needs no look at them after a restart of
-	// SteamVR.
+	// Located: the headset has the places of the stations. The sync needs no look at them when SteamVR starts.
 	Located bool `json:"-"`
 	// Carry the observation with the same snapshot as the recovery state.
 	RecallSight string `json:"-"`

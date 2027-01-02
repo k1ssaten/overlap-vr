@@ -451,7 +451,7 @@ private fun asked(p: WindowPage): String =
         p.main == START -> "measure"
         p.main == AGAIN || p.text == S.moved_text || p.text == S.remeasure_text -> "again"
         p.text == S.see_pc -> "pc"
-        p.text in setOf(S.window_steps, S.window_stream_only, S.stream_look, S.different) -> "stream"
+        p.title == S.window_stream || p.text in setOf(S.window_stream_only, S.different) -> "stream"
         p.text in setOf(S.window_around, S.window_recall_none, S.window_recall_seen, S.relook, S.glance_text, S.compare_long) -> "look"
         p.text == S.no_stations_text || p.text == S.one_station_text -> "power"
         p.text == S.early_text -> "waist"
@@ -711,7 +711,7 @@ private fun window() {
     val stream = synced.copy(status = "no_steamvr")
     expect(
         stream.copy(saved = false, usingPrevious = true).page(),
-        WindowPage(S.unsaved_now, S.window_steps, more = AGAIN, lead = S.previous_open),
+        WindowPage(S.unsaved_now, S.window_stream_only, more = AGAIN, lead = S.previous_open),
     )
     fun page(
         state: WindowState,
@@ -725,8 +725,8 @@ private fun window() {
         val actual = state.page()
         pages += actual
         // The next step stands under the good news.
-        val steps = listOf(S.stream_look, S.window_connect_more, S.window_reconnect_more)
-        val lead = first ?: S.saved_lead.takeIf { text in steps }
+        val steps = listOf(S.window_connect_more, S.window_reconnect_more)
+        val lead = first ?: S.saved_lead.takeIf { title == S.window_stream || text in steps }
         check(actual == WindowPage(title, text, main, more, number, lead = lead)) {
             "$state gave $actual"
         }
@@ -857,9 +857,9 @@ private fun window() {
     page(synced, S.aligned_title, S.keep_open, CHECK, AGAIN)
     page(synced.copy(hasRoom = false), S.aligned_title, S.keep_open, null, AGAIN)
     page(blocked.copy(hasRoom = false, later = true), S.aligned_title, S.keep_open, BACKGROUND, AGAIN)
-    page(stream, S.window_stream, S.stream_look, more = AGAIN)
+    page(stream, S.window_stream, null, more = AGAIN)
     expect(stream.copy(saved = false).page().lead, S.unsaved_lead)
-    page(stream.copy(status = "no_head"), S.window_stream, S.stream_look, more = AGAIN)
+    page(stream.copy(status = "no_head"), S.window_stream, null, more = AGAIN)
     page(synced.copy(status = "turn"), S.window_turn, null, more = AGAIN)
     page(synced.copy(status = "which"), S.which, S.which_more, more = AGAIN)
     for (status in listOf("joining", "looking"))
@@ -900,7 +900,7 @@ private fun window() {
     page(look.copy(compare = "again"), S.apart, S.see_pc, more = AGAIN)
     // An old result says nothing about what is on now.
     page(synced.copy(compare = "failed"), S.aligned_title, S.keep_open, CHECK, AGAIN)
-    page(stream.copy(compare = "again"), S.window_stream, S.stream_look, more = AGAIN)
+    page(stream.copy(compare = "again"), S.window_stream, null, more = AGAIN)
     page(
         synced.copy(status = "station_wait"),
         S.wait_stations,

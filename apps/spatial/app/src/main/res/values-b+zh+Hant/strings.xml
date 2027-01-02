@@ -18,7 +18,6 @@
     <string name="window_reconnect">重新連線到電腦</string>
     <string name="window_reconnect_more">請在電腦上開啟 Overlap，並確認頭戴式裝置和電腦在同一個網路。</string>
     <string name="window_stream">開始 SteamVR 串流</string>
-    <string name="window_steps">請開始 SteamVR 串流，再看向基地台。</string>
     <string name="window_stream_only">請開始 SteamVR 串流。</string>
     <string name="window_syncing">正在同步</string>
     <string name="window_restoring">正在恢復位置</string>
@@ -242,7 +241,6 @@
     <string name="wait_stations_more">基地台位置還不穩定，穩定後會自動繼續。</string>
     <string name="hold_checks">可以繼續使用，位置會自動確認。</string>
     <string name="wrong_headset">頭部動作與 SteamVR 不一致</string>
-    <string name="stream_look">串流後，請看向任一基地台。</string>
     <string name="finish_again">請選擇「完成」，再重新測量。</string>
     <string name="one_station_title">僅偵測到一個基地台</string>
     <string name="one_station_text">SteamVR 未偵測到其他基地台，請檢查電源。</string>

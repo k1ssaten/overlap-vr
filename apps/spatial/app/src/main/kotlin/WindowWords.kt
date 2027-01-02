@@ -238,14 +238,13 @@ internal data class WindowState(
             (usingPrevious || unfinished) && (stream || status == null) ->
                 WindowPage(
                     S.unsaved_now,
-                    if (stream) S.window_steps else S.window_connect_more,
+                    if (stream) S.window_stream_only else S.window_connect_more,
                     more = AGAIN,
                     lead = S.previous_open,
                 )
             tells ->
                 WindowPage(
                     S.restored,
-                    // The stations have the names of SteamVR already, so the sync needs no look at them.
                     if (stream) S.window_stream_only else S.window_connect_more,
                     more = AGAIN,
                     lead = S.restored_more,
@@ -277,9 +276,9 @@ internal data class WindowState(
                     },
                     AGAIN,
                 )
-            // The steps are all in the text: there is nothing to press in this app.
-            stream ->
-                WindowPage(S.window_stream, S.stream_look, more = AGAIN, lead = savedLead)
+            // There is nothing to press in this app. The headset answers the list of SteamVR with what it has
+            // measured, so nobody has to look at a station.
+            stream -> WindowPage(S.window_stream, more = AGAIN, lead = savedLead)
             byMap && (status == "relook" || status == "slept" || status == "asleep") ->
                 // The devices stand where they stood before the sleep.
                 WindowPage(S.window_hold, S.hold_checks, more = AGAIN)
@@ -317,7 +316,8 @@ internal data class WindowState(
     fun offerPower(page: WindowPage) =
         !staysAwake &&
             (page.main == CHECK ||
-                page.text in setOf(S.window_steps, S.window_stream_only, S.stream_look))
+                page.title == S.window_stream ||
+                page.text == S.window_stream_only)
 
     private fun syncing() =
         WindowPage(

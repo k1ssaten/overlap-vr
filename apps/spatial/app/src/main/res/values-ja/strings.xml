@@ -18,7 +18,6 @@
     <string name="window_reconnect">PC に再接続</string>
     <string name="window_reconnect_more">PC で Overlap を開き、同じネットワークに接続してくだ\u2060さい。</string>
     <string name="window_stream">SteamVR へ\nストリーミング</string>
-    <string name="window_steps">SteamVR へストリーミングし、ベースステーションを見てくだ\u2060さい。</string>
     <string name="window_stream_only">SteamVR へストリーミングしてくだ\u2060さい。</string>
     <string name="window_syncing">同期中</string>
     <string name="window_restoring">位置を復元中</string>
@@ -242,7 +241,6 @@
     <string name="wait_stations_more">位置が安定すると自動で続行します。</string>
     <string name="hold_checks">このまま使用できます。位置は自動で確認します。</string>
     <string name="wrong_headset">頭の動きが\n一致しません</string>
-    <string name="stream_look">開始後、ベースステーションを見てくだ\u2060さい。</string>
     <string name="finish_again">「完了」\u2060を選び、再測定してくだ\u2060さい。</string>
     <string name="one_station_title">ベースステーションが\n1\u00A0台だけです</string>
     <string name="one_station_text">SteamVR でほかを検出できません。電源を確認してくだ\u2060さい。</string>

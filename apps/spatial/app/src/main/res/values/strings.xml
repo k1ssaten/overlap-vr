@@ -18,7 +18,6 @@
     <string name="window_reconnect">Reconnect to the PC</string>
     <string name="window_reconnect_more">Open Overlap on a PC in the same network.</string>
     <string name="window_stream">Stream to SteamVR</string>
-    <string name="window_steps">Stream to SteamVR, then look at a base station.</string>
     <string name="window_stream_only">Stream to SteamVR.</string>
     <string name="window_syncing">Syncing</string>
     <string name="window_restoring">Restoring positions</string>
@@ -242,7 +241,6 @@
     <string name="wait_stations_more">Positions are not stable yet. The sync resumes automatically.</string>
     <string name="hold_checks">You can keep playing. Position checks are automatic.</string>
     <string name="wrong_headset">Head motion\ndoes not match</string>
-    <string name="stream_look">After you start streaming, look at any base station.</string>
     <string name="finish_again">Select Finish, then measure again.</string>
     <string name="one_station_title">Only one base station detected</string>
     <string name="one_station_text">SteamVR cannot see the others. Check that they are on.</string>
