@@ -123,6 +123,7 @@ private fun finderBurst() {
 
 /** Run on the JVM with synthetic mounts. No Android clock or camera is needed. */
 fun main() {
+    answerPublication()
     recallSight()
     finderBurst()
     sharedExposure()

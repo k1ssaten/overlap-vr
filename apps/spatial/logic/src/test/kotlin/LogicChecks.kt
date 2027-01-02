@@ -23,6 +23,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 fun main() {
+    fitStateChecks()
     installTimeouts()
     placement()
     finishBar()
