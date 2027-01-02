@@ -29,6 +29,9 @@ data class AnswerView(
 
     val usableFit
         get() = measurement.fit?.takeUnless { lost }
+
+    /** Only the map vouches for the place, or for the pictures that wait for one. */
+    fun reliesOnMap(world: String) = byMap || pictures?.reliesOnMap(world) == true
 }
 
 fun AnswerState.view(): AnswerView {

@@ -498,7 +498,9 @@ class MainActivity : ComponentActivity() {
         val asked = Hub.ask
         val pc = Hub.pc
         val status = pc?.let { Hub.say }
-        val found = Hub.found?.forWindow(Link.marks)
+        // What the page says of a fit must come from the same view as the fit.
+        val answer = answerView
+        val found = answer.measurement.fit?.forWindow(Link.marks)
         val until = Hub.resumeUntil
         val interrupted by
             produceState(bootTime() < until, until) {
@@ -513,7 +515,7 @@ class MainActivity : ComponentActivity() {
             WindowState(
                 status = status,
                 found = found != null,
-                byMap = Hub.relyingOnMap,
+                byMap = answer.reliesOnMap(Hub.room),
                 locked = if (placing) 0 else maxOf(Hub.locked, found?.count?.done ?: 0),
                 lost = lost,
                 poseFailure = failure,
@@ -577,8 +579,8 @@ class MainActivity : ComponentActivity() {
         val page =
             state
                 .copy(
-                    restored = restored && !Hub.approximate,
-                    recovered = found != null && !measures && !Hub.approximate,
+                    restored = restored && !answer.approximate,
+                    recovered = found != null && !measures && !answer.approximate,
                     around = leading || mayLead && around,
                 )
                 .page()
