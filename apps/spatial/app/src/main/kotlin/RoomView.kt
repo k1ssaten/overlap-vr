@@ -21,7 +21,7 @@ internal class RoomDrawing(val world: String) {
     fun current(room: String, awake: Boolean) = awake && world == room
 }
 
-/** What one visit draws: the Stage, the head in it and the picture. The guide goes on while the user moves between two Stages. */
+/** What one visit draws: the Stage, the head in it and the picture. A visit can go through several Stages. */
 internal class RoomView {
     /** The Stage that shows the guide now. Null: there is only the window. */
     @Volatile

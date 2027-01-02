@@ -16,7 +16,7 @@ from the same update. Start at X. Check the rows below it that use its output.
 | H Identify the SteamVR stations | align.picker | | | | | + | + | + | X | | | | |
 | I Move devices between worlds | Aligner, driver | | | + | | | + | + | + | X | | | |
 | J Report state | Aligner.decide, Replies, PCReply | | + | + | | + | + | + | | + | X | | |
-| K Tell the user what to do | Guide, RoomModel | + | + | + | | + | | + | | | + | X | |
+| K Tell the user what to do | Guide, GuidePage, RoomResult | + | + | + | | + | | + | | | + | X | |
 | L Draw marks at the correct positions | Join, Scene | + | | + | | + | | + | | | + | + | X |
 
 Read the headset rows in this order for one update. `Safety` checks the
@@ -33,6 +33,11 @@ from an earlier update.
 - `Foreground` counts windows and Stage compositions for pairing, camera loading
   and background work. Only `Visit` sets `inRoom`. Use `showing` and `seen` to
   decide when to hide the window.
+- `RoomModel` begins and ends one visit to the room. `RoomVisit` has the scope of
+  the visit and publishes its steps. `RoomCard` has the words and the points on
+  the card. `RoomView` has the Stage, the head pose and the picture. `RoomGuide`
+  measures, and `GuidePage` changes each cue into a picture and words.
+  `RoomResult` shows the answer. Only `RoomView.enter` can change the Stage.
 - `Runner` keeps the camera service type on a late repeat start only if the
   service already has that type and permission is still valid. `Safety`
   checks permission and the service after the last display query. Then

@@ -1,6 +1,5 @@
 package io.github.haor.overlap
 
-import io.github.haor.overlap.core.Advice
 import io.github.haor.overlap.core.Aim
 import io.github.haor.overlap.core.Cue
 import io.github.haor.overlap.core.Gaze
@@ -10,13 +9,11 @@ import io.github.haor.overlap.core.Hint
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.Progress
-import io.github.haor.overlap.core.ReadingTime
 import io.github.haor.overlap.core.Sightings
 import io.github.haor.overlap.core.Step
 import io.github.haor.overlap.core.Target
 import io.github.haor.overlap.core.Way
 import io.github.haor.overlap.core.conflictingStation
-import io.github.haor.overlap.core.way
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -149,7 +146,7 @@ internal class RoomGuide(
         private val world: String,
         var list: List<Station>?,
         sight: Sightings,
-        private val resumed: Boolean,
+        resumed: Boolean,
         private var session: StationSession,
     ) {
         var end = "exit"
@@ -180,19 +177,12 @@ internal class RoomGuide(
             private set
 
         private var guide = Guide(list?.let(::layoutOf), ring, firstLens = !sight.seasoned)
-        private var shown = emptyList<Target>()
         var unlisted = emptyList<Target>()
             private set
         private var editable = false
         private val sounded = HashSet<Int>()
         private val filled = HashSet<Int>()
-        private val reading = ReadingTime<Say>()
-        private var aiming = Double.NaN
-        private var released = Double.NaN
-        private var standing = Double.NaN
-        private var advice: Advice.Action? = null
-        private var found = 0
-        private var lastLean: Lean? = null
+        private val page = GuidePage(card, room, world, resumed)
         private var more = MoreProgress()
         private var started = false
         /** The guide is complete, and the last calculation goes on without pictures. */
@@ -401,11 +391,11 @@ internal class RoomGuide(
          */
         private suspend fun edit(choice: StationChoice, m: Measure): Boolean {
             room.focus.clear()
-            val selected = choice.selected(shown + unlisted) ?: return false
+            val selected = choice.selected(page.shown + unlisted) ?: return false
             val at = selected.at.p
             val before = sight
             val old = guide
-            val left = shown - selected
+            val left = page.shown - selected
             val beside = unlisted - selected
             val step = if (left.any { it.part >= 1 }) Step.OTHER else Step.FIND
             val cue = Cue(step, left, Way.AHEAD, null, Hint.NONE)
@@ -450,7 +440,7 @@ internal class RoomGuide(
             ring = guide.glimpses
             unfinished = before.without(at, choice.eye)
             open = null
-            reading.clear()
+            page.turn()
             card.progress = countOf(left, list?.size)
             card.part = .0
             card.say =
@@ -475,16 +465,11 @@ internal class RoomGuide(
             if (stopped(m)) return true
             sight = before.without(at, choice.eye)
             unfinished = sight
-            shown = left
+            page.keep(left)
             unlisted = beside
             more = MoreProgress()
-            found = left.count { it.outlined }
             sounded.clear()
             filled.clear()
-            advice = null
-            aiming = Double.NaN
-            standing = Double.NaN
-            lastLean = null
             wish = null
             goal = null
             extraUntil = Double.NaN
@@ -496,7 +481,7 @@ internal class RoomGuide(
         }
 
         private fun lookFor(goal: Int?) {
-            if (goal == null) card.say = Say.again else reading.clear()
+            if (goal == null) card.say = Say.again else page.turn()
             extraUntil = bootTime() + if (goal == null) 4.0 else RoomResult.OFFER
         }
 
@@ -552,7 +537,7 @@ internal class RoomGuide(
             Hub.note("the PC has told ${current.size} stations")
             list = next
             more = MoreProgress()
-            reading.clear()
+            page.turn()
             guide.layout = next?.let(::layoutOf)
             m.learn(next)
         }
@@ -587,7 +572,7 @@ internal class RoomGuide(
             if (!ready) {
                 // Leave the last cue in place during a quick reload. No picture was judged.
                 if (started && bootTime() - readyAt < 2.0) return null
-                reading.clear()
+                page.turn()
                 // To ask for stations now would let the user think that shaking the head
                 // helps.
                 room.empty()
@@ -608,136 +593,8 @@ internal class RoomGuide(
             }
         }
 
-        private fun present(requested: Cue, inWorld: Move, gaze: Gaze?) {
-            val view = room.drawing
-            val stage = view.stage
-            val h = room.head
-            shown = requested.targets
-            val safe = requested.forDisplay(inWorld)
-            if (guide.aim.state == Aim.State.LET_GO) released = bootTime()
-            val cue = guide.display(safe, inWorld).afterRelease(bootTime() - released)
-            val ring =
-                guide.aim.takeIf {
-                    safe === requested &&
-                        cue.step != Step.WALK &&
-                        cue.step != Step.DONE &&
-                        ending == null
-                }
-            val lean =
-                cue.walk?.let { goal ->
-                    lastLean?.takeIf { it.goal === goal }
-                        ?: Lean(inWorld.p, goal).also { lastLean = it }
-                }
-            val prompt =
-                guide.advice?.takeUnless {
-                    safe !== requested ||
-                        it.atWall && cue.step == Step.OTHER ||
-                        ring?.state != Aim.State.ACCEPTED &&
-                            (it.action == Advice.Action.CENTER || it.action == Advice.Action.LEAN)
-                }
-            if (
-                ring?.state == Aim.State.READ ||
-                    cue !== safe && (ring?.state == Aim.State.FREE || ring?.state == Aim.State.LET_GO)
-            )
-                reading.clear()
-            val first = cue.targets.firstOrNull()
-            val acquiring =
-                first != null &&
-                    first.part < 1 &&
-                    cue.way == Way.AHEAD &&
-                    (cue.step == Step.FIND || cue.step == Step.HOLD)
-            if (h != null && view.world == world) {
-                val frame = stage ?: if (resumed) cue.resumedFrame(h, inWorld) else null
-                val marks =
-                    when {
-                        frame != null -> cue.targets.map { it.inStage(frame) }
-                        acquiring ->
-                            listOf(Target(h * inWorld.back() * first.at, .0, false))
-                        else -> emptyList()
-                    }
-                view.picture =
-                    Picture(
-                        h,
-                        marks,
-                        displayWay(cue.way, prompt),
-                        stage?.let { lean?.inStage(it) },
-                        stage = frame,
-                        search = searching(cue),
-                        aim = ring?.inStage(frame ?: h * inWorld.back()),
-                        removable =
-                            if (stage != null && editable)
-                                room.removable(
-                                    bootTime(),
-                                    inWorld,
-                                    stage,
-                                    if (ring?.state == Aim.State.READ) emptyList()
-                                    else cue.targets + unlisted,
-                                    gaze,
-                                )
-                            else null,
-                        joined = cue.step == Step.DONE || cue.canFinish,
-                        unlisted =
-                            if (frame == null) emptyList() else unlisted.map { it.inStage(frame) },
-                        come =
-                            prompt?.action == Advice.Action.NEAR ||
-                                prompt?.action == Advice.Action.MIDDLE,
-                    )
-            }
-            val known = cue.targets.count { it.outlined }
-            if (
-                known > found &&
-                    first?.outlined == true &&
-                    cue.way == Way.AHEAD &&
-                    (stage != null || room.stand == null)
-            ) {
-                found = known
-                if (first.part < 1) Chime.FOUND.play()
-            }
-            val waiting = acquiring && (first?.outlined != true || stage == null && room.stand != null)
-            if (!waiting) aiming = Double.NaN else if (aiming.isNaN()) aiming = bootTime()
-            if (guide.advice?.action != advice) {
-                advice = guide.advice?.action
-                Hub.note("advice: ${advice ?: "none"}")
-            }
-
-            if (cue.step == Step.MORE) {
-                reading.clear()
-                card.say = lockedWords(Hub.locked, all = list?.size ?: 0).copy(waits = true)
-            } else {
-                val words =
-                    cueWords(
-                        cue,
-                        lean?.left(inWorld),
-                        list?.size,
-                        prompt,
-                        if (waiting && cue.hint != Hint.UNSURE) bootTime() - aiming else null,
-                        showCount = resumed || cue !== requested,
-                    )
-                // Somebody who only turns the head has not understood what shall move.
-                val stays = words.sweep && first?.reach?.let { it.width < .03 } == true
-                if (!stays) standing = Double.NaN else if (standing.isNaN()) standing = bootTime()
-                val next =
-                    // Keep the reason for discarding the pictures visible with the advice.
-                    if (apart(cue) && prompt != null)
-                        words.copy(title = R.string.apart, more = words.title)
-                    else if (room.stand != null && bootTime() - standing > 1.6)
-                        words.copy(more = R.string.move_body)
-                    else words
-                card.say =
-                    reading.caption(
-                        bootTime(),
-                        next,
-                        cue.step,
-                        room.stand != null,
-                        guide.checkingDistance,
-                        led = searching(cue) == Search.NONE,
-                        ring = ring != null && room.stand != null,
-                    )
-                        .copy(enough = cue.canFinish)
-                        .heard(ring?.state, card.say)
-                if (Hub.ask != null) reading.clear()
-            }
-        }
+        private fun present(cue: Cue, inWorld: Move, gaze: Gaze?) =
+            page.show(guide, cue, inWorld, gaze, list?.size, unlisted, editable, closing = ending != null)
 
         private fun savePair(cue: Cue, m: Measure) {
             val saved = guide.finish?.cue ?: cue
@@ -745,7 +602,7 @@ internal class RoomGuide(
             if (!more.started || n > Hub.locked) {
                 card.say = keptWords(card.caption)
                 // This station is done: its words do not stay for the next one.
-                reading.clear()
+                page.turn()
                 Hub.keep(world, sight, saved, m.surroundings() ?: sight.backdrops)
                 more.saved(bootTime())
                 m.report().forEach { Hub.note("can finish: $it") }
@@ -768,15 +625,6 @@ internal class RoomGuide(
             )
         }
     }
-
-    // The edge arrow asks for a head turn. Do not show it during a different action.
-    private fun displayWay(way: Way, advice: Advice?) =
-        when (advice?.action) {
-            null,
-            Advice.Action.FIND,
-            Advice.Action.CENTER -> way
-            else -> Way.AHEAD
-        }
 
     /** Reading the last card must not use up the three minutes to resume. */
     fun leave() {

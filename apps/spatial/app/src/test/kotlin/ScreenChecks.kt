@@ -1057,7 +1057,7 @@ private fun rows(text: String, size: Double, room: Double): Int {
  */
 private fun titles() {
     val main = File("app/src/main").takeIf { it.exists() } ?: return
-    val source = listOf("GuideWords", "RoomGuide", "RoomResult", "RoomReturn").map { File(main, "kotlin/$it.kt").readText() }
+    val source = listOf("GuideWords", "GuidePage", "RoomGuide", "RoomResult", "RoomReturn").map { File(main, "kotlin/$it.kt").readText() }
     fun names(pattern: String) =
         source.flatMap { Regex(pattern).findAll(it) }.map { it.groupValues[1] }.toSet()
     val titles = names("(?:Say|prompt)\\(\\s*R\\.string\\.(\\w+)")
