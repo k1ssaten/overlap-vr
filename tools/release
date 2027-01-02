@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Assemble a release offline after tools/desktop-update --dry-run. Use a
+windows.zip for HEAD from the same signed build. Set ANDROID_HOME and point
+OVERLAP_KEYSTORE at the usual signing key. The checkout supplies the models.
+OVERLAP_COMPILED is the folder with the networks that were compiled for a chip,
+see docs/development/headsets.md.
+
+    tools/release windows.zip OUTPUT
+
+Requires the cached Android build tools and Gradle dependencies. OUTPUT must
+be a new directory. Nothing is uploaded or published.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+from release_news import read_news
+
+ROOT = Path(__file__).resolve().parents[1]
+SPATIAL = ROOT / "apps/spatial"
+LOCAL = SPATIAL / "app/src/main/assets/ml"
+MODELS = ("c3.tflite", "f4_896.tflite", "station-shapes.txt")
+COMPILED = ("c3_sm8850.tflite", "f4_896_sm8850.tflite")
+PACKAGE = "io.github.haor.overlap"
+# SHA-256 of the public certificate on the installed headset releases.
+SIGNER = "42c1ef2b967beaf6fd0c459e4a4d58258be18f889bcfa4c9dd86af3cd79818a6"
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def output(*args):
+    return subprocess.check_output(args, cwd=ROOT, text=True).strip()
+
+
+def revision():
+    dirty = output("git", "status", "--porcelain", "--untracked-files=all", "--", "apps/spatial")
+    require(not dirty, "Commit or set aside the headset changes before packaging")
+    return output("git", "rev-parse", "HEAD")
+
+
+def version():
+    gradle = (SPATIAL / "app/build.gradle.kts").read_text(encoding="utf-8")
+    name, = re.findall(r'^\s*versionName\s*=\s*"(\d+\.\d+\.\d+)"\s*$', gradle, re.M)
+    code, = re.findall(r"^\s*versionCode\s*=\s*(\d+)\s*$", gradle, re.M)
+    return name, code
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def member(archive, name, limit):
+    entries = [m for m in archive.infolist() if m.filename == name]
+    require(len(entries) == 1, f"Expected one {name}")
+    entry = entries[0]
+    require(0 < entry.file_size <= limit, f"Invalid size for {name}")
+    return entry
+
+
+def installer(artifact, folder, commit, name):
+    filename = f"overlap-vr-setup-{name}-amd64.exe"
+    target = folder / f"Overlap-VR-{name}-setup.exe"
+    with zipfile.ZipFile(artifact) as archive:
+        meta = json.loads(archive.read(member(archive, "build/release.json", 4096)))
+        require(meta["commit"] == commit, "Windows artifact does not match HEAD")
+        require(meta["version"] == name and meta["installer"] == filename, "Wrong installer version")
+        paths = [n for n in archive.namelist() if n.startswith("build/") and n.endswith("/" + filename)]
+        require(len(paths) == 1, f"Expected exactly one {filename}")
+        setup = member(archive, paths[0], 256 << 20)
+        with archive.open(setup) as src, target.open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+    require(digest(target) == meta["sha256"], "Windows installer checksum mismatch")
+    with target.open("rb") as f:
+        require(f.read(2) == b"MZ" and b"NullsoftInst" in f.read(1 << 20), "Expected a Windows NSIS installer")
+    return target
+
+
+def verify_signature(apk, tools):
+    result = output(tools / "apksigner", "verify", "--print-certs", apk)
+    signers = re.findall(r"^Signer #\d+ certificate SHA-256 digest: (\w+)$", result, re.M)
+    require(signers == [SIGNER], "The headset signing certificate changed")
+
+
+def model_files(apk):
+    with zipfile.ZipFile(apk) as archive:
+        paths = sorted(n for n in archive.namelist() if n.startswith("assets/ml/"))
+        require(paths == sorted("assets/ml/" + n for n in MODELS + COMPILED), "Unexpected APK model files")
+        for lib in ("libheadpose.so", "libhandles.so"):
+            member(archive, "lib/arm64-v8a/" + lib, 10 << 20)
+        hashes = {}
+        for name in MODELS + COMPILED:
+            item = member(archive, "assets/ml/" + name, 64 << 20)
+            if name.endswith(".tflite"):
+                require(item.compress_type == zipfile.ZIP_STORED, f"{name} must be uncompressed")
+            hashes[name] = hashlib.sha256(archive.read(item)).hexdigest()
+        return hashes
+
+
+def headset(key, tools, name, code, repo, compiled):
+    require(key.is_file(), "Supply the usual keystore with --keystore or OVERLAP_KEYSTORE")
+    # The wrapper itself can download Gradle before --offline takes effect.
+    props = (SPATIAL / "gradle/wrapper/gradle-wrapper.properties").read_text(encoding="utf-8")
+    dist, = re.findall(r"^distributionUrl=.*/(gradle-[\d.]+-bin)\.zip$", props, re.M)
+    home = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle"))
+    cached = list((home / "wrapper/dists" / dist).glob("*/gradle-*/bin/gradle"))
+    require(len(cached) == 1, f"Expected one cached distribution of {dist}")
+    gradle = [cached[0].absolute(), "--offline", "--quiet", "--no-daemon", "--max-workers=2",
+              "-Dorg.gradle.jvmargs=-Xmx1450m -XX:ActiveProcessorCount=3 -Dfile.encoding=UTF-8",
+              "-Pkotlin.compiler.execution.strategy=in-process", f"-Poverlap.keystore={key.resolve()}",
+              f"-Poverlap.updateRepo={repo}", f"-Poverlap.compiled={compiled.resolve()}"]
+    expected = {}
+    for file in MODELS:
+        path = LOCAL / file
+        require(0 < path.stat().st_size <= 64 << 20, f"Invalid size for {file}")
+        if file.endswith(".tflite"):
+            with path.open("rb") as f:
+                require(f.read(8)[4:] == b"TFL3", f"Invalid TensorFlow Lite model: {file}")
+        else:
+            rows = path.read_text(encoding="utf-8").splitlines()
+            for key_name in ("key", "shape.1.", "shape.2."):
+                require(any(row.startswith(key_name) for row in rows), f"Missing {key_name} in {file}")
+        expected[file] = digest(path)
+    # Compiled files of an older model would give other results on one chip only.
+    made = json.loads((compiled / "compiled.json").read_text())
+    require(sorted(made) == sorted(COMPILED) == sorted(p.name for p in (compiled / "assets/ml").iterdir()),
+            "Unexpected compiled networks")
+    for file, facts in made.items():
+        expected[file] = digest(compiled / "assets/ml" / file)
+        require(facts == {"from": expected[file.replace("_sm8850", "")], "sha256": expected[file]},
+                f"{file} was not compiled from the model in this checkout")
+    subprocess.run([*gradle, ":app:assembleHeadsetRelease"], cwd=SPATIAL, check=True)
+    apk = SPATIAL / "app/build/outputs/apk/headset/release/app-headset-release.apk"
+    verify_signature(apk, tools)
+    info = output(tools / "aapt", "dump", "badging", apk)
+    require(info.startswith(f"package: name='{PACKAGE}' versionCode='{code}' versionName='{name}'")
+            and "application-debuggable" not in info, "Wrong headset package, build type or version")
+    require(model_files(apk) == expected, "The packaged models differ from the local files")
+    return apk
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("windows", type=Path, help="trusted windows.zip downloaded from Actions")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--keystore", type=Path, default=os.environ.get("OVERLAP_KEYSTORE"))
+    parser.add_argument("--compiled", type=Path, default=os.environ.get("OVERLAP_COMPILED"))
+    args = parser.parse_args()
+    commit = revision()
+    name, code = version()
+    config = json.loads((ROOT / "apps/desktop/mygo.json").read_text())
+    repo = config["updates"]["github"]
+    require(config["version"] == name, "Desktop and headset versions differ")
+    news = read_news(name)
+    dest = args.output.absolute()
+    require(not os.path.lexists(dest), "Output directory already exists")
+    with tempfile.TemporaryDirectory(dir=dest.parent) as staging:
+        work = Path(staging)
+        folder = work / "release"
+        folder.mkdir()
+        setup = installer(args.windows, folder, commit, name)
+        subprocess.run([sys.executable, ROOT / "tools/desktop-update", "--stage", folder], check=True)
+        require(args.keystore, "Set OVERLAP_KEYSTORE or pass --keystore")
+        require(args.compiled, "Set OVERLAP_COMPILED or pass --compiled")
+        tools = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+        built = headset(args.keystore, tools, name, code, repo, args.compiled)
+        apk = folder / f"Overlap-VR-{name}-headset.apk"
+        subprocess.run([sys.executable, ROOT / "tools/headset-update", built, "--out", folder], check=True)
+        for manifest in ("windows-amd64.json", "headset.json"):
+            require(json.loads((folder / manifest).read_text()).get("news") == news,
+                    f"{manifest} does not match apps/news.json")
+        require(digest(apk) == digest(built), "APK copy failed")
+        require(revision() == commit, "Headset source changed during the build")
+        checks = "".join(f"{digest(p)}  {p.name}\n" for p in (apk, setup))
+        (folder / "SHA256.txt").write_text(checks, encoding="utf-8")
+        folder.rename(dest)
+    print(f"{name} ({code}) {commit}\n{checks}", end="")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as exc:
+        raise SystemExit(f"Release failed: {exc}")

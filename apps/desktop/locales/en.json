@@ -1,0 +1,19 @@
+{
+  "@@locale": "en",
+  "trayOpen": "Open Overlap",
+  "trayStationsOn": "Turn on all base stations",
+  "trayStationsOff": "Turn off all base stations",
+  "trayStationsWaking": "Turning on base stations",
+  "trayStationsSleeping": "Turning off base stations",
+  "trayQuit": "Quit",
+  "trayAligned": "Synced",
+  "trayApart": "Not synced",
+  "trayHolding": "Using previous positions",
+  "trayLook": "Restoring positions",
+  "trayAsleep": "Headset asleep",
+  "windowFailed": "The window could not be opened. Quit Overlap in the system tray and open it again. If it still fails, report the problem.",
+  "inBackground": "Overlap is still running in the background. Before you restart it, select Quit in the system tray.",
+  "windowSlow": "Overlap is starting. Please wait.",
+  "mygo.appDescription": "Align headset and Lighthouse coordinate systems in SteamVR",
+  "appClosing": "Overlap is still closing. Open it again in a moment."
+}

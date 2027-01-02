@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The width of a card in the room, dp. A title has at most two lines in it. -->
+    <integer name="card_width">448</integer>
+</resources>

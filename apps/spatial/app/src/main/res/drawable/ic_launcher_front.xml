@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made by tools/sign.py -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#8499FF" android:pathData="M31.22 47.53a16.32 16.32 0 1 0 32.63 0a16.32 16.32 0 1 0 -32.63 0z" />
+    <path android:fillColor="#FF7038" android:pathData="M44.15 60.47a16.32 16.32 0 1 0 32.63 0a16.32 16.32 0 1 0 -32.63 0z" />
+    <path android:fillColor="#F4F4F6" android:pathData="M63.55 44.45A16.32 16.32 0 0 1 44.45 63.55A16.32 16.32 0 0 1 63.55 44.45z" />
+</vector>

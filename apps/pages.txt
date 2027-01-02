@@ -1,0 +1,56 @@
+# What the user is asked to do at one moment, on the PC and on the headset. Both ends test their pages against this table.
+#
+# say         the state that the PC tells the headset
+# when        measured: two stations are measured. one: SteamVR lists one station. checking, slow, failed, again: the
+#             comparison with SteamVR. waking: the PC wakes the stations. openhouse: OpenHouse supplies the positions.
+#             weak: the measurement is not accurate enough for that comparison.
+#             map: the places from before the sleep are still in use. short: SteamVR lists fewer than are measured.
+# pc, headset wait, or what to do. A plus joins two ways that are both open.
+#             look: at a base station, or around in the room while the positions come back.
+#
+# The headset never asks for something that the PC does not, or sends the user to the PC ("pc"). Its page for "asleep"
+# is seen only after the user has put it on.
+#
+# say           when                       pc             headset
+aligned         measured                   ok             ok
+holding         measured                   wait           wait
+relook          measured                   look           look
+relook          measured+map               wait           wait
+slept           measured                   look           look
+asleep          measured                   wear           look
+joining         measured                   wait           wait
+joining         measured+checking          wait           wait
+station_wait    measured+checking+slow     look           look
+station_wait    measured+checking+slow+short  power       power
+station_wait    measured                   wait           wait
+look            -                          measure        measure
+look            measured+failed            again          again
+look            measured+again             feedback       pc
+look            measured+failed+weak       again          again
+look            measured+again+weak        feedback       pc
+looking         -                          wait           wait
+moved           measured                   again          again
+remeasure       measured                   again          again
+glance          measured                   look           look
+which           measured                   walk           walk
+step_farther    measured                   walk           walk
+carry_device    measured                   walk           walk
+turn            measured                   turn           turn
+rough           measured                   stream         stream
+no_steamvr      -                          measure        measure
+no_steamvr      measured                   stream+look    stream
+no_head         -                          measure        measure
+no_head         measured                   stream+look    stream
+second          measured+one               power          power
+early           measured+openhouse         waist          waist
+no_stations     -                          power+measure  measure
+no_stations     one                        power+measure  measure
+no_stations     measured                   power          power
+no_stations     measured+one               power          power
+no_stations     waking                     wait           wait
+no_stations     measured+waking            wait           wait
+update_headset  -                          update         update
+update_headset  measured                   update         update
+other           measured                   pc             pc
+conflict        measured                   pc             pc
+old_driver      measured                   pc             pc

@@ -1,0 +1,20 @@
+Recognition models and station geometry
+---------------------------------------
+
+The following files in apps/spatial/app/src/main/assets/ml/ are licensed
+under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+(CC BY-NC-SA 4.0):
+
+- c3.tflite
+- f4_896.tflite
+- station-shapes.txt
+
+License: https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+The project MIT license applies only to the code. Third-party components
+retain their own terms.
+
+The station shapes come from Valve Corporation's published CAD files
+(https://github.com/ValveSoftware/IndexHardware, CC BY-NC-SA 4.0)
+and the base station models included with SteamVR.
+This license covers only the rights held by the project.

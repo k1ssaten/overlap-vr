@@ -1,0 +1,35 @@
+name: 问题或建议 / Problem or suggestion
+description: 装不上、打不开，或有建议。You cannot install or open the app, or you have a suggestion.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        使用中遇到问题，请优先在电脑应用的「设置」→「反馈」中提交，会附上日志。
+
+        **Issue 和附件都是公开的。** 日志包含基站和头显在房间里的位置。
+
+        For a problem during use, select **Settings** > **Feedback** in the PC app if you can. It attaches the logs.
+
+        **Issues and attachments are public.** The logs contain the positions of the base stations and the headset in your room.
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么，或有什么建议 / What happened, or what do you suggest
+      placeholder: 做了什么，看到了什么。What did you do, and what did you see?
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      placeholder: Overlap 1.0.0, PICO OS 6.4.0
+  - type: input
+    id: number
+    attributes:
+      label: 反馈编号（可选）/ Feedback number (optional)
+      description: 在应用里提交过反馈时填写。If you sent feedback in the app.
+  - type: textarea
+    id: files
+    attributes:
+      label: 日志或截图（可选）/ Logs or pictures (optional)
+      description: 把「导出日志」生成的 ZIP 拖到这里。Drag the ZIP file from **Export logs** here.

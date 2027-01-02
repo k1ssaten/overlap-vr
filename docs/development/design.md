@@ -1,0 +1,93 @@
+# State and change order
+
+Use this order to review a change. Each column has the letter of its row.
+**X** identifies the part that makes the decision. **+** identifies an input
+from the same update. Start at X. Check the rows below it that use its output.
+
+| Need | Part | A | B | C | D | E | F | G | H | I | J | K | L |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| A Keep the guide open across windows | Visit, RoomRequests, Foreground | X | | | | | | | | | | | |
+| B Keep cameras off during sleep | Safety, Wake, Exposure | + | X | | | | | | | | | | |
+| C Track the headset frame | World, Pause, Leap | | + | X | | | | | | | | | |
+| D Find stations | CameraMeasure, Sightings | | + | + | X | | | | | | | | |
+| E Measure their positions | Answer, Live, Solver | | + | + | + | X | | | | | | | |
+| F Check and correct the measurement | Answer, Kept, Keep | + | + | + | | + | X | | | | | | |
+| G Connect to the PC and send the fit | Host, Link, Batches, Replies | + | + | + | | + | + | X | | | | | |
+| H Identify the SteamVR stations | align.picker | | | | | + | + | + | X | | | | |
+| I Move devices between worlds | Aligner, driver | | | + | | | + | + | + | X | | | |
+| J Report state | Aligner.decide, Replies, PCReply | | + | + | | + | + | + | | + | X | | |
+| K Tell the user what to do | Guide, RoomModel | + | + | + | | + | | + | | | + | X | |
+| L Draw marks at the correct positions | Join, Scene | + | | + | | + | | + | | | + | + | X |
+
+Read the headset rows in this order for one update. `Safety` checks the
+camera service and display. `World` selects the tracking frame. `Answer`
+checks the fit. `Link` publishes it. The last PC list and reply are inputs
+from an earlier update.
+
+## State owners
+
+- On the main thread, `Opening` identifies the window request. `Visit.visibility`
+  calls `RoomRequests.watch`. `inFront` accepts either started room of this visit.
+  `showing` requires the room that owns the guide. Ignore rooms that are closing.
+  Keep the last started room until the guide or the return window can take over.
+- `Foreground` counts windows and Stage compositions for pairing, camera loading
+  and background work. Only `Visit` sets `inRoom`. Use `showing` and `seen` to
+  decide when to hide the window.
+- `Runner` keeps the camera service type on a late repeat start only if the
+  service already has that type and permission is still valid. `Safety`
+  checks permission and the service after the last display query. Then
+  `Exposure` checks the pose and the session epoch before each request.
+- The pose reader sends `Pause.Comparison` with its `HeadPose`. In `World`,
+  let `Pause` accept the row before you update tracking. If the pipe ends
+  while the service is alive, the app automatically retries the binding
+  if it still needs poses.
+  Android reconnects a dead process.
+- Only `World` can change the room. `Answer` can request a new room if
+  motion invalidates pictures in use. Keep the original fit across a jump
+  only if the measured change spans the end of the old frame.
+- `Answer` publishes the fit, count and measurement time together. A visit
+  can resume for 180 s. For a confirmed list, reuse the same crops to
+  correct the fit for up to 60 s. The limit is 120 s if there are more
+  than two groups or more than two listed stations. Keep any earlier deadline.
+  Expire these references independently.
+- `Link.onLayout` asks `Answer` to check a new list. Withdraw a conflicting
+  fit before publishing the list. Drop the list on disconnect, `noLayout`
+  or `no_steamvr`. Only the next live list can restore a retained fit.
+- See the lock order in `Hub.kt`. Hold `outgoing` for world changes, pose
+  batches, fits and numbered replies. Release it before a display query.
+  On reconnect, `Batches` keeps queued poses. A new world discards them.
+- `Host` checks the link version before pairing. `Replies` owns the revision,
+  PC status and `answerDue` for this link. Clear the ready flag on disconnect.
+  Send a waiting fit when the link is ready, the PC has sent its station list
+  and `currentRoom()` is true.
+  Check the room, tracking and [revision](protocol.md) before you accept `aligned`.
+- Send the fit before `done`. Read the step, progress, hint and preview
+  from one `GuideState`. The result card stays until the user selects a button.
+  The cameras stay open for another sweep for at most 60 seconds.
+
+## Feedback between updates
+
+A Stage transfer can wait for the display to wake. The PC uses the last guide
+step. A reply can schedule a later camera check. A new list can require a new
+fit. Process each observation as a new event. Only the measurement code can
+replace or discard a fit.
+
+## Check a change
+
+In `apps/spatial`, run `./gradlew :core:checks :app:compileHeadsetDebugKotlin`.
+From the repository root, run `python3 tools/state.py` with JDK 17.
+Append class names to limit the list. W and R show writes and reads in the
+compiled app. To check the owners above, run the following command.
+
+```sh
+python3 tools/state.py --summary Hub Safety World Answer Link Ask Seen Replies Batches HeadPoses PoseService
+```
+
+The summary counts mutable fields and the methods that write to each field.
+The `Outside` column counts fields with a writer in another JVM class. A nested
+class counts as a separate class. The tool follows property accessors and counts
+each writer method once per field. It excludes initial values and changes inside
+referenced objects. Check those changes and thread entry points in the source.
+The last column gives the length of each Kotlin source file in lines.
+
+Run the [event order checks](models/README.md) for the affected components.

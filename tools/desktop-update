@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Build a signed Windows release locally, then publish the tested files."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tarfile
+
+from release_news import read_news
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / "apps/desktop"
+OUT = APP / "build/windows-amd64"
+MANIFEST = OUT / "windows-amd64.json"
+VERSION = re.compile(r"(?:0|[1-9][0-9]{0,4})(?:\.(?:0|[1-9][0-9]{0,4})){2}")
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit(message)
+
+
+def build(builder):
+    require(os.environ.get("MYGO_UPDATER_PRIVATE_KEY"), "Set MYGO_UPDATER_PRIVATE_KEY for this build")
+    if builder:
+        subprocess.run([builder.resolve(), ROOT], check=True)
+    else:
+        require((APP / "resources/driver").is_dir(), "Stage the Windows driver first")
+        env = dict(os.environ, GOFLAGS=os.environ.get("GOFLAGS", "") + " -tags=mygo_nowebview")
+        subprocess.run(["go", "run", "github.com/egoist/mygo/cmd/mygo@v1.0.0-beta.16",
+                        "build", "-platform", "windows/amd64"], cwd=APP, env=env, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--dry-run", action="store_true", help="build and list files without uploading")
+    mode.add_argument("--stage", type=Path, help="add signed updates to a release being assembled by tools/release")
+    mode.add_argument("--publish", type=Path, help="create a draft with the complete output of tools/release")
+    parser.add_argument("--builder", type=Path, help="local Windows build script that takes the checkout path")
+    parser.add_argument("--headset", help="latest available headset version (default: Android versionName)")
+    args = parser.parse_args()
+    config = json.loads((APP / "mygo.json").read_text())
+    updates = config.get("updates")
+    require(updates and updates.get("publicKey"), "Configure updates in apps/desktop/mygo.json first")
+    repo = updates.get("github")
+    require(bool(repo) != bool(updates.get("url")) and updates.get("tagPrefix", "v") == "v",
+            "Choose one public github repository or HTTPS url and use the default v tags")
+    version = config["version"]
+    require(VERSION.fullmatch(version), "Expected X.Y.Z in mygo.json")
+    news = read_news(version)
+    tag = "v" + version
+    base = f"https://github.com/{repo}/releases/download/{tag}" if repo else updates["url"].rstrip("/")
+    if args.dry_run:
+        build(args.builder)
+        (OUT / ("update-" + MANIFEST.name)).replace(MANIFEST)
+    else:
+        require(not args.builder and not args.headset, "Set --builder and --headset at build time only")
+    data = json.loads(MANIFEST.read_text())
+    require(data["version"] == version, "The built version differs from mygo.json")
+    files = [OUT / f"overlap-vr-setup-{version}-amd64.exe"]
+    for item in [data, *data.get("deltas", [])]:
+        name = item["url"].split("/")[-1]
+        require(name.endswith(("-windows-amd64.tar.gz", "-windows-amd64.delta"))
+                and item["url"] == f"{base}/{name}" and item.get("signature2")
+                and (OUT / name).stat().st_size == item["size"], "Wrong update location, signature field or size")
+        files.append(OUT / name)
+    with tarfile.open(files[1]) as archive:
+        required = {"Overlap.exe", "driver/bin/win64/driver_overlap.dll"}
+        require(required <= {f.name for f in archive if f.isfile() and f.size},
+                "Missing application or driver in the Windows update")
+    if args.dry_run:
+        gradle = (ROOT / "apps/spatial/app/build.gradle.kts").read_text()
+        data["headsetVersion"] = args.headset or re.search(r'versionName\s*=\s*"([^"]+)"', gradle)[1]
+        driver = OUT / "driver"
+        parts = [driver / "driver.vrdrivermanifest", driver / "bin/win64/driver_overlap.dll"]
+        hashes = b"".join(hashlib.sha256(p.read_bytes()).digest() for p in parts)
+        data["driverSHA256"] = hashlib.sha256(hashes).hexdigest()
+        data["news"] = news
+        MANIFEST.write_text(json.dumps(data, indent=2) + "\n")
+    require(data.get("news") == news, "Rebuild the Windows manifest after editing apps/news.json")
+    require(VERSION.fullmatch(data["headsetVersion"]) and MANIFEST.stat().st_size <= 1 << 20,
+            "Invalid headset version or oversized manifest")
+    # Use the exact artifacts MyGo hashed before the manifest received the hints and news.
+    sums = (OUT.parent / "SHA256SUMS").read_text().splitlines()
+    for f in files:
+        digest = hashlib.sha256(f.read_bytes()).hexdigest()
+        require(f"{digest}  {f.name}" in sums, f"File changed since the build: {f.name}")
+    setup = f"Overlap-VR-{version}-setup.exe"
+    updates = files[1:] + [MANIFEST]
+    print(f"{tag}  {base}")
+    print(f"{setup}  {files[0].stat().st_size} bytes")
+    for f in updates:
+        print(f"{f.name}  {f.stat().st_size} bytes")
+    if args.dry_run:
+        return
+    folder = args.stage or args.publish
+    require((folder / setup).read_bytes() == files[0].read_bytes(),
+            "Use the installer from this signed build")
+    if args.stage:
+        for f in updates:
+            with f.open("rb") as src, (folder / f.name).open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+        return
+    require(repo, "Configure the public GitHub repository to publish a release")
+    apk = f"Overlap-VR-{version}-headset.apk"
+    names = {setup, apk, "SHA256.txt", "headset.json", *(f.name for f in updates)}
+    require({f.name for f in folder.iterdir()} == names, "Unexpected release files")
+    for f in updates:
+        require((folder / f.name).read_bytes() == f.read_bytes(), f"Update changed: {f.name}")
+    headset = json.loads((folder / "headset.json").read_text())
+    apk_hash = hashlib.sha256((folder / apk).read_bytes()).hexdigest()
+    require(headset["versionName"] == version
+            and headset["file"] == apk and headset["sha256"] == apk_hash and headset.get("news") == news
+            and headset["size"] == (folder / apk).stat().st_size and f"{base}/{apk}" in headset["urls"],
+            "Headset manifest does not match this release")
+    checks = "".join(f"{hashlib.sha256((folder / f).read_bytes()).hexdigest()}  {f}\n" for f in (apk, setup))
+    require((folder / "SHA256.txt").read_text() == checks, "Release checksums do not match")
+    subprocess.run(["gh", "release", "create", tag, "--repo", repo, "--draft", "--title", tag,
+                    "--notes", "", *(folder / f for f in sorted(names))], check=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))

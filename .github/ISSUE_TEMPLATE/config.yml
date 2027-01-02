@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 遇到问题
+    url: https://github.com/k1ssaten/overlap-vr/blob/main/docs/troubleshooting.zh-CN.md
+    about: 常见问题的处理方法
+  - name: Troubleshooting
+    url: https://github.com/k1ssaten/overlap-vr/blob/main/docs/troubleshooting.md
+    about: Solutions for common problems

@@ -1,0 +1,19 @@
+{
+  "@@locale": "zh-Hans",
+  "trayOpen": "打开 Overlap",
+  "trayStationsOn": "开启全部基站",
+  "trayStationsOff": "关闭全部基站",
+  "trayStationsWaking": "正在开启基站",
+  "trayStationsSleeping": "正在关闭基站",
+  "trayQuit": "退出",
+  "trayAligned": "已同步",
+  "trayApart": "未同步",
+  "trayHolding": "沿用原位置",
+  "trayLook": "正在恢复位置",
+  "trayAsleep": "头显已休眠",
+  "windowFailed": "无法打开窗口。请从系统托盘退出 Overlap，再重新打开。如果仍然失败，请报告问题。",
+  "inBackground": "Overlap 仍在后台运行。重启前，请在系统托盘中选择“退出”。",
+  "windowSlow": "Overlap 正在启动，请稍候。",
+  "appClosing": "Overlap 正在退出，请稍后重新打开。",
+  "mygo.appDescription": "在 SteamVR 中对齐头显与灯塔（Lighthouse）的坐标系"
+}

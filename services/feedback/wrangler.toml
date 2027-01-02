@@ -1,0 +1,21 @@
+name = "kissa-feedback"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+workers_dev = false
+preview_urls = false
+routes = [{ pattern = "feedback.kissa.cc", custom_domain = true }]
+
+[observability]
+enabled = false
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "kissa-feedback-records"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "kissa-feedback-index"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+crons = ["0 * * * *"]

@@ -1,0 +1,11 @@
+{
+  "name": "Overlap",
+  "slug": "overlap-vr",
+  "identifier": "io.github.haor.overlap",
+  "version": "1.0.0",
+  "license": "MIT",
+  "i18n": { "dir": "locales", "source": "en" },
+  "updates": { "publicKey": "g6qlF7JQYS6pbSNb7Ai9/aLutH0hpX6JvP5SvwVfUF8=", "github": "k1ssaten/overlap-vr", "deltas": 0 },
+  "out": "build",
+  "windows": { "displayName": "Overlap VR", "installDirName": "Overlap VR", "installerInclude": "installer.nsh" }
+}

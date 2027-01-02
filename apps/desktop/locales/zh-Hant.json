@@ -1,0 +1,19 @@
+{
+  "@@locale": "zh-Hant",
+  "trayOpen": "開啟 Overlap",
+  "trayStationsOn": "將全部基地台開機",
+  "trayStationsOff": "將全部基地台關機",
+  "trayStationsWaking": "基地台正在開機",
+  "trayStationsSleeping": "基地台正在關機",
+  "trayQuit": "結束",
+  "trayAligned": "已同步",
+  "trayApart": "未同步",
+  "trayHolding": "沿用上次的位置",
+  "trayLook": "正在恢復位置",
+  "trayAsleep": "頭戴式裝置睡眠中",
+  "windowFailed": "無法開啟視窗。請從系統匣結束 Overlap，再重新開啟。如果仍然失敗，請回報問題。",
+  "inBackground": "Overlap 仍在背景執行。重新啟動前，請在系統匣中選擇「結束」。",
+  "windowSlow": "Overlap 正在啟動，請稍候。",
+  "appClosing": "Overlap 正在結束，請稍後重新開啟。",
+  "mygo.appDescription": "在 SteamVR 中對齊頭戴式裝置與燈塔（Lighthouse）的座標系"
+}

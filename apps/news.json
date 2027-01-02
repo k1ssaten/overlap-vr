@@ -1,0 +1,8 @@
+{
+  "version": "1.0.0",
+  "zh": ["首个正式版本", "在房间图中点设备，可直接打开它的页面", "重新打开应用后，看看四周就能找回位置，通常只要几秒", "改善了左右脚追踪器的识别算法"],
+  "zh-Hant": ["首個正式版本", "在房間圖中點選裝置，可直接開啟它的頁面", "重新開啟應用程式後，看看四周就能找回位置，通常只要幾秒", "改善了左右腳追蹤器的識別演算法"],
+  "en": ["First official release", "Select a device in the room view to open its page", "Look around after a restart: positions come back, usually in seconds", "Improved identification of left and right foot trackers"],
+  "ja": ["初の正式版", "部屋の図でデバイスを選ぶと、そのページが開く", "アプリを開き直したあと、周りを見るだけで、通常は数秒で位置を復元", "左右の足のトラッカーを識別するアルゴリズムを改善"],
+  "ko": ["첫 정식 버전", "방 그림에서 기기를 선택하면 해당 페이지가 열림", "앱을 다시 열고 주위를 둘러보면 보통 몇 초 만에 위치를 복원", "왼발과 오른발 트래커 식별 알고리즘 개선"]
+}

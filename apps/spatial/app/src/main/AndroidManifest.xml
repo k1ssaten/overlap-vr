@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="com.picovr.permission.EYE_TRACKING" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- PICO OS freezes every app that is not in front after 30 s, unless the user allows this. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <queries>
+        <package android:name="com.bytedance.pico.openmr" />
+        <package android:name="com.bytedance.pico.openmr.spatial" />
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Overlap VR"
+        android:largeHeap="true"
+        android:localeConfig="@xml/languages"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data android:name="pico.spatial.use_experimental_api" android:value="1" />
+        <uses-native-library android:name="libtrackingclient.pxr.so" android:required="false" />
+        <uses-native-library android:name="libmr_alg_client.pxr.so" android:required="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboardHidden|keyboard|navigation|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:theme="@style/Clear">
+            <layout
+                android:defaultHeight="492dp"
+                android:defaultWidth="824dp"
+                android:minHeight="418dp"
+                android:minWidth="700dp" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The guide in the user's own room: a Stage that lets the room show through (style 1, mixed). -->
+        <activity
+            android:name=".RoomActivity"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|keyboard|keyboardHidden|density|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <!-- The SDK looks for its Stage among the MAIN activities. Without LAUNCHER there is no second icon. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+            <meta-data android:name="pico.spatial.stage.id" android:value="room" />
+            <meta-data android:name="pico.spatial.stage.style" android:value="1" />
+        </activity>
+        <!-- The same room again. See Visit.kt. -->
+        <activity
+            android:name=".OtherRoomActivity"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation|keyboard|keyboardHidden|density|uiMode"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+            </intent-filter>
+            <meta-data android:name="pico.spatial.stage.id" android:value="room2" />
+            <meta-data android:name="pico.spatial.stage.style" android:value="1" />
+        </activity>
+
+        <service
+            android:name=".Runner"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice|camera" />
+        <!-- The system's tracking library has no published contract, so it gets a process of its own. -->
+        <service
+            android:name=".PoseService"
+            android:exported="false"
+            android:process=":pose" />
+        <service
+            android:name=".AnchorService"
+            android:exported="false"
+            android:process=":anchors" />
+    </application>
+</manifest>

@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Read and manage private feedback. Never open a received file automatically."""
+import argparse
+from collections import defaultdict
+import datetime
+import http.client
+import io
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import stat
+import struct
+import sys
+import zipfile
+import zlib
+
+MIB = 1 << 20
+MAX_BODY = 20 * MIB + 16386
+NUMBER = re.compile(r"[2-9A-HJ-NP-Z]{7}")
+ENTRY = re.compile(
+    r"system\.txt|说明\.txt|summary\.json|sessions\.json|steamvr\.txt|pc/(?:log|crash)\.txt(?:\.old)?|"
+    r"headset/(?:log\.txt(?:\.old)?|(?:crash|exit)-(?:main|pose|anchors)\.txt)|"
+    r"numbers/(?:measure|late)-[0-9]{13}\.txt|screenshots/[123]\.png")
+
+
+def request(port, method, path):
+    file = Path.home() / ".config/overlap/feedback/admin.key"
+    mode = file.lstat().st_mode
+    if not stat.S_ISREG(mode) or mode & 0o077:
+        sys.exit("Use a private regular file for admin.key (chmod 600).")
+    key = file.read_text("ascii").strip()
+    if not re.fullmatch("[0-9a-f]{64}", key):
+        sys.exit("Invalid admin.key format.")
+    host = "127.0.0.1" if port else "feedback.kissa.cc"
+    conn = http.client.HTTPSConnection(host, port or 443, timeout=60)
+    try:
+        conn.request(method, path, headers={"Authorization": "Bearer " + key})
+        response = conn.getresponse()
+        if response.status not in (200, 204):
+            sys.exit(f"Feedback service returned HTTP {response.status}.")
+        body = response.read(MAX_BODY + 1)
+        if len(body) > MAX_BODY:
+            raise ValueError("oversized response")
+        return body
+    finally:
+        conn.close()
+
+
+def listing(port, only_new):
+    groups = defaultdict(list)
+    before = 2**53 - 1
+    while True:
+        rows = json.loads(request(port, "GET", f"/admin?before={before}"))
+        for row in rows:
+            if not 0 < row["id"] < before or not NUMBER.fullmatch(row["number"]):
+                raise ValueError("invalid list")
+            before = row["id"]
+            if only_new and row["status"] != "new":
+                continue
+            group = tuple(row[key] or "-" for key in ("app", "version", "failure", "system"))
+            if not all(re.fullmatch("[A-Za-z0-9 ._+-]{1,48}", field) for field in group):
+                raise ValueError("invalid group")
+            groups[group].append(row)
+        if len(rows) < 200:
+            break
+    for group, rows in sorted(groups.items()):
+        new = sum(row["status"] == "new" for row in rows)
+        print(f"{' / '.join(group)}  ({new} new, {len(rows)} total)")
+        for row in rows:
+            stamp = datetime.datetime.fromtimestamp(row["created"], datetime.timezone.utc)
+            mark = "NEW " if row["status"] == "new" else "done"
+            print(f"  {mark}  {row['number']}  {stamp:%Y-%m-%d %H:%M} UTC  {row['bytes']:d} B")
+
+
+def inflate(data, limit, bits):
+    stream = zlib.decompressobj(bits)
+    raw = stream.decompress(data, limit + 1)
+    if len(raw) > limit or not stream.eof or stream.unused_data or stream.unconsumed_tail:
+        raise ValueError("invalid compressed size")
+    return raw
+
+
+def check_png(raw):
+    if raw[:8] != b"\x89PNG\r\n\x1a\n":
+        raise ValueError("not PNG")
+    pos, packed = 8, bytearray()
+    while pos + 12 <= len(raw):
+        size, kind = struct.unpack_from(">I4s", raw, pos)
+        start, end = pos + 8, pos + 8 + size
+        if end + 4 > len(raw) or zlib.crc32(raw[pos+4:end]) != int.from_bytes(raw[end:end+4], "big"):
+            raise ValueError("bad PNG checksum")
+        if pos == 8:
+            w, h, depth, color, comp, filt, interlace = struct.unpack(">IIBBBBB", raw[start:end])
+            if (kind != b"IHDR" or not 0 < w <= 8192 or not 0 < h <= 8192 or w*h > 16777216
+                    or depth != 8 or color not in (2, 6) or comp or filt or interlace):
+                raise ValueError("unsupported PNG header")
+            stride = 1 + w * (3 if color == 2 else 4)
+        elif kind == b"IDAT":
+            packed.extend(raw[start:end])
+        elif kind == b"IEND" and not size and end + 4 == len(raw):
+            pixels = inflate(packed, stride*h, 15)
+            if len(pixels) != stride*h or any(x > 4 for x in pixels[::stride]):
+                raise ValueError("invalid PNG pixels")
+            return
+        else:
+            raise ValueError("unexpected PNG chunk")
+        pos = end + 4
+    raise ValueError("truncated PNG")
+
+
+def unpack(data, folder):
+    # Check the directory size before zipfile allocates a ZipInfo for each entry.
+    end = len(data) - 22
+    magic, disks, count, total, size, offset, comment = struct.unpack("<4sIHHIIH", data[end:])
+    if (magic != b"PK\x05\x06" or disks or comment or not 0 < count == total <= 44
+            or size > 44 * 110 or offset + size != end):
+        raise ValueError("invalid ZIP directory")
+    names, expanded, pos = {}, 0, 0
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        if len(archive.infolist()) != count:
+            raise ValueError("wrong entry count")
+        for index, info in enumerate(archive.infolist(), 1):
+            name = info.orig_filename
+            shot = name.startswith("screenshots/")
+            if (not ENTRY.fullmatch(name) or name in names or info.header_offset != pos or info.external_attr
+                    or info.flag_bits not in (8, 0x808) or info.extra or info.comment
+                    or info.compress_type != (zipfile.ZIP_STORED if shot else zipfile.ZIP_DEFLATED)):
+                raise ValueError("unsafe entry")
+            expanded += info.file_size
+            if expanded > 80 * MIB or (not shot and info.file_size > 3 * MIB):
+                raise ValueError("oversized entry")
+            # Cross-check the local name and header before a bounded inflate. Do not
+            # let a false uncompressed size silently truncate the file at that size.
+            with archive.open(info) as entry:
+                start = archive.fp.tell()
+            stop = start + info.compress_size
+            if start != pos + 30 + len(name.encode()) or stop + 16 > offset:
+                raise ValueError("invalid entry extent")
+            if data[stop:stop+16] != struct.pack("<4sIII", b"PK\x07\x08", info.CRC, info.compress_size, info.file_size):
+                raise ValueError("invalid ZIP descriptor")
+            pos = stop + 16
+            raw = data[start:stop]
+            if not shot:
+                raw = inflate(raw, info.file_size, -15)
+            if len(raw) != info.file_size or zlib.crc32(raw) != info.CRC:
+                raise ValueError("invalid ZIP data")
+            if shot:
+                check_png(raw)
+                local = f"image-{index:02}.png"
+            else:
+                raw.decode("utf-8")
+                local = f"record-{index:02}.txt"
+                if name == "summary.json":
+                    if len(raw) > 65536 or not isinstance(json.loads(raw), dict):
+                        raise ValueError("invalid summary")
+                    local = "summary.json"
+            (folder / local).write_bytes(raw)
+            names[name] = local
+    if pos != offset:
+        raise ValueError("trailing ZIP data")
+    return names
+
+
+def save(body, folder):
+    size = int.from_bytes(body[:2], "big")
+    if size > 16384 or len(body) < 2 + size or len(body) - 2 - size > 20 * MIB:
+        raise ValueError("invalid record length")
+    fields = json.loads(body[2:2+size].decode("utf-8"))
+    folder.mkdir(mode=0o700)
+    try:
+        archive = body[2+size:]
+        fields["files"] = unpack(archive, folder) if archive else {}
+        (folder / "feedback.json").write_text(json.dumps(fields, ensure_ascii=False, indent=2) + "\n", "utf-8")
+    except BaseException:
+        shutil.rmtree(folder)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-port", type=int, help="use a local HTTPS Worker for tests")
+    commands = parser.add_subparsers(dest="action", required=True)
+    commands.add_parser("list").add_argument("--new", action="store_true")
+    for name in ("get", "done", "delete"):
+        command = commands.add_parser(name)
+        command.add_argument("number", type=str.upper)
+        if name == "get":
+            command.add_argument("folder", type=Path, help="a new private folder")
+    args = parser.parse_args()
+    if args.action == "list":
+        return listing(args.local_port, args.new)
+    if not NUMBER.fullmatch(args.number):
+        parser.error("Expected a seven-character feedback number.")
+    path = "/admin/" + args.number
+    if args.action == "get":
+        save(request(args.local_port, "GET", path), args.folder)
+    elif args.action == "done":
+        request(args.local_port, "POST", path + "/done")
+    elif args.action == "delete":
+        request(args.local_port, "DELETE", path)
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    try:
+        main()
+    except FileExistsError:
+        sys.exit("Choose a new output folder.")
+    except (OSError, http.client.HTTPException) as error:
+        sys.exit(f"Cannot read the key, contact the service or write files ({type(error).__name__}).")
+    except (ValueError, KeyError, TypeError, OverflowError, RecursionError, struct.error,
+            zipfile.BadZipFile, NotImplementedError, zlib.error, RuntimeError):
+        sys.exit("Invalid or unsafe feedback data.")

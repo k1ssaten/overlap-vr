@@ -1,0 +1,19 @@
+{
+  "@@locale": "ja",
+  "trayOpen": "Overlap を開く",
+  "trayStationsOn": "すべてのベースステーションをオン",
+  "trayStationsOff": "すべてのベースステーションをオフ",
+  "trayStationsWaking": "ベースステーションをオンにしています",
+  "trayStationsSleeping": "ベースステーションをオフにしています",
+  "trayQuit": "終了",
+  "trayAligned": "同期済み",
+  "trayApart": "未同期",
+  "trayHolding": "前回の位置を使用中",
+  "trayLook": "位置を復元中",
+  "trayAsleep": "ヘッドセットはスリープ中",
+  "windowFailed": "ウィンドウを開けませんでした。通知領域から Overlap を終了し、もう一度開いてください。解決しない場合は、問題を報告してください。",
+  "inBackground": "Overlap はバックグラウンドで動作中です。再起動する前に、通知領域で「終了」を選んでください。",
+  "windowSlow": "Overlap を起動しています。しばらくお待ちください。",
+  "appClosing": "Overlap は終了処理中です。しばらくしてから開き直してください。",
+  "mygo.appDescription": "SteamVR でヘッドセットと Lighthouse の座標系を合わせます"
+}

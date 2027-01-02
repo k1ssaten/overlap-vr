@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+/app/src/main/assets/ml/*
+!/app/src/main/assets/ml/c3.tflite
+!/app/src/main/assets/ml/f4_896.tflite
+!/app/src/main/assets/ml/station-shapes.txt

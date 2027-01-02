@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Prepare a signed headset APK and its public manifest locally."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+from urllib.parse import urlsplit
+
+from release_news import read_news
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("apk", type=Path)
+    parser.add_argument("--out", type=Path, default=ROOT / "dist/headset")
+    parser.add_argument("--url", action="append", default=[], help="additional HTTPS mirror, in order")
+    parser.add_argument("--dry-run", action="store_true", help="check inputs and print the manifest without keeping files")
+    args = parser.parse_args()
+    if len(args.url) > 5:
+        parser.error("At most five mirrors")
+    for url in args.url:
+        parts = urlsplit(url)
+        if parts.scheme != "https" or not parts.hostname or parts.username is not None or parts.fragment:
+            parser.error("Use a public HTTPS file URL")
+    if not 0 < args.apk.stat().st_size <= 1 << 30:
+        parser.error("Invalid APK size")
+    sdk = Path(os.environ["ANDROID_HOME"]) / "build-tools/36.0.0"
+    subprocess.run([sdk / "apksigner", "verify", args.apk], check=True)
+    info = subprocess.check_output([sdk / "aapt2", "dump", "badging", args.apk], text=True)
+    package = re.search(r"^package: name='([^']+)' versionCode='(\d+)' versionName='([^']+)'", info, re.M)
+    if not package or package[1] != "io.github.haor.overlap":
+        parser.error("Expected a signed headset build")
+    code, name = int(package[2]), package[3]
+    if not 0 < code <= 2100000000 or not re.fullmatch(r"(?:0|[1-9]\d{0,4})(?:\.(?:0|[1-9]\d{0,4})){2}", name, re.ASCII):
+        parser.error("Expected a positive versionCode and versionName X.Y.Z")
+    news = read_news(name)
+    file = f"Overlap-VR-{name}-headset.apk"
+    if not args.url:
+        repo = json.loads((ROOT / "apps/desktop/mygo.json").read_text())["updates"]["github"]
+        args.url = [f"https://github.com/{repo}/releases/download/v{name}/{file}"]
+    if not args.dry_run:
+        args.out.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=None if args.dry_run else args.out) as tmp:
+        payload = Path(tmp) / file
+        shutil.copyfile(args.apk, payload)
+        sha = hashlib.sha256()
+        with payload.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1 << 20), b""):
+                sha.update(chunk)
+        manifest = dict(formatVersion=1, versionName=name,
+                        versionCode=code, file=file, size=payload.stat().st_size,
+                        sha256=sha.hexdigest(), urls=args.url, news=news)
+        text = json.dumps(manifest, indent=2) + "\n"
+        if not args.dry_run:
+            index = Path(tmp) / "headset.json"
+            index.write_text(text)
+            payload.replace(args.out / file)
+            index.replace(args.out / index.name)
+        print(text, end="")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc))

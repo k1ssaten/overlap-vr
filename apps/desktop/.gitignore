@@ -1,0 +1,4 @@
+/build/
+/.mygo/
+/resources/driver/
+mygo_windows_*.syso
