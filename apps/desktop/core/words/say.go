@@ -243,6 +243,18 @@ func (l voice) say(all engine.Status) Page {
 			Do:      []string{l.t("按发布页的步骤更新头显应用", "Follow the release page to update Overlap on the headset", "配布ページの手順でヘッドセットのアプリを更新", "배포 페이지의 안내에 따라 헤드셋 앱을 업데이트하세요")},
 			Buttons: []Button{{l.t("打开发布页", "Open release page", "配布ページを開く", "배포 페이지 열기"), GetHeadset, true}},
 		}
+	case align.UpdatePC:
+		p := Page{
+			Title: l.t("电脑应用需要更新", "PC app update required", "PC 版アプリの\n更新が必要", "PC 앱 업데이트 필요"),
+			Lead:  l.t("当前版本过低，无法同步。", "This version is too old to sync.", "現在のバージョンが古いため同期できません。", "현재 버전이 낮아 동기화할 수 없습니다."),
+		}
+		if l.card {
+			p.Do = []string{l.t("在电脑上更新 Overlap", "Update Overlap on the PC", "PC で Overlap を更新", "PC에서 Overlap을 업데이트하세요")}
+		} else if all.Update.PC == "" {
+			// A version that the app has found has its own button at the lower edge of the window.
+			p.Buttons = []Button{{l.t("打开发布页", "Open release page", "配布ページを開く", "배포 페이지 열기"), GetHeadset, true}}
+		}
+		return p
 	case align.Aligned:
 		if v.Look.Ended == "off" {
 			// Another look finds the same. Only a new measurement helps.

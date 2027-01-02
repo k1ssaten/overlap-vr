@@ -122,6 +122,25 @@ const (
 type Refused struct{ Why string }
 
 func (r Refused) Error() string { return "the link was refused: " + r.Why }
+
+// Old is the app that is too old for the other one. They talk only if both have the same version of the link.
+type Old string
+
+const (
+	OldHeadset Old = "headset"
+	OldPC      Old = "PC"
+)
+
+func oldOf(headset int) Old {
+	switch {
+	case headset < Version:
+		return OldHeadset
+	case headset > Version:
+		return OldPC
+	}
+	return ""
+}
+
 func versionError(v int) error {
-	return Refused{fmt.Sprintf("please update the headset app (link version %d)", v)}
+	return Refused{fmt.Sprintf("please update the %s app (link version %d)", oldOf(v), v)}
 }

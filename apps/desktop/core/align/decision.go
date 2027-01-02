@@ -40,6 +40,7 @@ const (
 	Conflict    Say = "conflict" // another program moves the devices too
 
 	UpdateHeadset Say = "update_headset"
+	UpdatePC      Say = "update_pc"
 )
 
 // One reading of both sources, the fit and the command actually in effect.

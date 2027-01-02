@@ -83,6 +83,7 @@ type Client struct {
 	mu          sync.Mutex
 	tried       bool // the first connection attempt has ended
 	pairing     *Pairing
+	old         Old // the last headset that answered had another version of the link
 	updateUntil time.Time
 	busyUntil   time.Time
 	now         *lines
@@ -636,7 +637,7 @@ func (c *Client) shake(l *lines, address string) (Hello, error) {
 	c.busyUntil = time.Time{}
 	c.updateUntil = time.Time{}
 	if h.V != Version {
-		c.updateUntil = time.Now().Add(10 * time.Second)
+		c.old, c.updateUntil = oldOf(h.V), time.Now().Add(10*time.Second)
 	}
 	c.mu.Unlock()
 	if h.V != Version {
@@ -697,11 +698,14 @@ func (c *Client) HeadsetBusy() bool {
 	return time.Now().Before(c.busyUntil)
 }
 
-// Prompt returns the current comparison and whether the peer uses another protocol version.
-func (c *Client) Prompt() (*Pairing, bool) {
+// Prompt returns the current comparison, and which app needs an update before the two can talk.
+func (c *Client) Prompt() (*Pairing, Old) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.pairing, time.Now().Before(c.updateUntil)
+	if time.Now().Before(c.updateUntil) {
+		return c.pairing, c.old
+	}
+	return c.pairing, ""
 }
 
 // pair asks the user in the headset only. Both screens show the same code for those who want to compare.

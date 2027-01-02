@@ -51,6 +51,8 @@ no_stations     waking                     wait           wait
 no_stations     measured+waking            wait           wait
 update_headset  -                          update         update
 update_headset  measured                   update         update
+update_pc       -                          update         update
+update_pc       measured                   update         update
 other           measured                   pc             pc
 conflict        measured                   pc             pc
 old_driver      measured                   pc             pc

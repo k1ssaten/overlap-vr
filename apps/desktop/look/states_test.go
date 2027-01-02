@@ -884,6 +884,16 @@ func TestOffers(t *testing.T) {
 		if page.Offer != nil || len(page.Do) != 1 || len(page.Buttons) != 1 || page.Buttons[0].Deed != words.GetHeadset || !page.Buttons[0].Main {
 			t.Errorf("%v: %+v", l, page)
 		}
+		// This app is the old one. Its page has one button: that of the version it has found, or the release page.
+		for name, found := range map[string]bool{"": false, "ready": true, "manual": true, "signature": true} {
+			g := f
+			g.Status.Update, g.Status.View.Say = updates[name], align.UpdatePC
+			p.show(g)
+			page := p.win.page.Peek()
+			if (page.Offer != nil && page.Offer.Button != nil) != found || (len(page.Buttons) == 1) == found || page.Note != nil || page.Idle {
+				t.Errorf("%v, %q: %+v", l, name, page)
+			}
+		}
 		p.Close()
 		c := NewCard(l)
 		c.Show(f.Status)

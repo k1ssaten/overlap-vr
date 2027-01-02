@@ -30,7 +30,7 @@ func asked(p Page) string {
 	}
 	var out []string
 	for _, x := range [][2]string{
-		{"again", `[Mm]easure again`}, {"feedback", `[Ss]end feedback`}, {"update", `update Overlap on the headset`}, {"power", `are on`},
+		{"again", `[Mm]easure again`}, {"feedback", `[Ss]end feedback`}, {"update", `update required`}, {"power", `are on`},
 		{"wear", `put on the headset`}, {"waist", `waist height`}, {"turn", `turn your head`}, {"stream", `Stream to|[Ss]tart the stream|connected to`},
 		{"look", `[Ll]ook (at|around)`}, {"measure", `Measure the base stations`}, {"pc", `SteamVR restart|Restart SteamVR|Quit LHSync|Turn off`},
 	} {

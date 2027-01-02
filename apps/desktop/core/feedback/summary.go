@@ -247,7 +247,7 @@ func (s *Summary) events(logs map[string][]byte) []sessionEvent {
 					s.PCState = code
 				}
 				switch code {
-				case "pc.steam_missing", "pc.driver_other", "pc.driver_missing", "pc.driver_disabled", "pc.headset_blocked", "pc.headset_app_unlinked", "pc.headset_busy", "pc.driver_hidden", "pc.driver_tap", "pc.driver_restart", "pc.repeat_failed", "pc.check_failed", "pc.floor_change", "pc.stream_lost", "pc.denied", "pc.conflict", "pc.moved", "pc.update_headset", "pc.remeasure", "pc.no_stations",
+				case "pc.steam_missing", "pc.driver_other", "pc.driver_missing", "pc.driver_disabled", "pc.headset_blocked", "pc.headset_app_unlinked", "pc.headset_busy", "pc.driver_hidden", "pc.driver_tap", "pc.driver_restart", "pc.repeat_failed", "pc.check_failed", "pc.floor_change", "pc.stream_lost", "pc.denied", "pc.conflict", "pc.moved", "pc.update_headset", "pc.update_pc", "pc.remeasure", "pc.no_stations",
 					"hs.check_failed", "hs.broken", "hs.unsure", "hs.apart", "hs.camera_title", "hs.window_camera", "hs.window_unsynced", "hs.lost", "hs.moved_title", "hs.remeasure_title", "hs.one_station_title":
 					s.fault(at, code)
 				}

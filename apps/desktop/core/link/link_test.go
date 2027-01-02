@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/ecdh"
 	"encoding/hex"
+	"fmt"
 	"io"
 	"math"
 	"net"
@@ -500,29 +501,35 @@ func TestNothingIsSavedOrSentBeforeTheUserAllowsIt(t *testing.T) {
 	}
 }
 
-func TestOldHeadsetGetsOnlyAGreeting(t *testing.T) {
-	pc, hs := net.Pipe()
-	defer pc.Close()
-	defer hs.Close()
-	c := Client{ID: "pc", Book: &book{}}
-	done := make(chan error, 1)
-	go func() { _, err := c.shake(newLines(pc), ""); pc.Close(); done <- err }()
-	l := newLines(hs)
-	var hello Hello
-	if _, err := l.greeting(&hello); err != nil || hello.V != 3 {
-		t.Fatal("unreadable update greeting", err)
-	}
-	if _, err := l.greet(Hello{T: "hello", V: 2, ID: "old"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := l.r.ReadByte(); err != io.EOF {
-		t.Fatal("sent data to an old headset", err)
-	}
-	if _, update := c.Prompt(); !update {
-		t.Fatal("no page update notice")
-	}
-	if err := <-done; err != versionError(2) {
-		t.Fatal("missing update", err)
+// Each end names the app that is older, and both name the same one. TestChainHost asks the real headset.
+func TestTheOlderAppIsNamed(t *testing.T) {
+	for v, x := range map[int]struct {
+		old Old
+		why string
+	}{2: {OldHeadset, "please update the headset app"}, 4: {OldPC, "please update the PC app"}} {
+		pc, hs := net.Pipe()
+		defer pc.Close()
+		defer hs.Close()
+		c := Client{ID: "pc", Book: &book{}}
+		done := make(chan error, 1)
+		go func() { _, err := c.shake(newLines(pc), ""); pc.Close(); done <- err }()
+		l := newLines(hs)
+		var hello Hello
+		if _, err := l.greeting(&hello); err != nil || hello.V != 3 {
+			t.Fatal("unreadable update greeting", err)
+		}
+		if _, err := l.greet(Hello{T: "hello", V: v, ID: "other"}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.r.ReadByte(); err != io.EOF {
+			t.Fatal("sent data to a headset with another version", err)
+		}
+		if _, old := c.Prompt(); old != x.old {
+			t.Errorf("version %d: the page names %q", v, old)
+		}
+		if err := <-done; err != versionError(v) || !strings.Contains(err.Error(), x.why) {
+			t.Errorf("version %d: %v", v, err)
+		}
 	}
 }
 
@@ -561,27 +568,33 @@ func TestChainHost(t *testing.T) {
 		t.Fatal("JVM not ready")
 	}
 	address := "127.0.0.1:47290"
-	// An old client can read the update and gets no key or prompt.
 	// The JVM prints ready just after starting its listener thread, before bind can finish.
-	var old net.Conn
-	for until := time.Now().Add(2 * time.Second); ; {
-		old, err = net.DialTimeout("tcp4", address, time.Second)
-		if err == nil {
-			break
+	dial := func() net.Conn {
+		for until := time.Now().Add(2 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			c, err := net.DialTimeout("tcp4", address, time.Second)
+			if err == nil {
+				return c
+			}
+			if time.Now().After(until) {
+				t.Fatal(err)
+			}
 		}
-		if time.Now().After(until) {
+	}
+	// A PC with another version can read which app is too old, and gets no key or prompt. The headset tells its user the same.
+	for v, app := range map[int]Old{Version - 1: OldPC, Version + 1: OldHeadset} {
+		other := dial()
+		defer other.Close()
+		other.SetDeadline(time.Now().Add(handshake))
+		if _, err = fmt.Fprintf(other, `{"t":"hello","v":%d,"id":"other","name":"chain-test"}`+"\n", v); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	defer old.Close()
-	old.SetDeadline(time.Now().Add(handshake))
-	if _, err = io.WriteString(old, `{"t":"hello","v":2,"id":"other","name":"chain-test"}`+"\n"); err != nil {
-		t.Fatal(err)
-	}
-	reply, err := io.ReadAll(io.LimitReader(old, maxHello))
-	if err != nil || !bytes.Contains(reply, []byte("Please update")) || bytes.Count(reply, []byte{'\n'}) != 1 {
-		t.Fatal("old PC did not get a single update response", err)
+		reply, err := io.ReadAll(io.LimitReader(other, maxHello))
+		if err != nil || !bytes.Contains(reply, []byte("Please update the "+string(app)+" app")) || bytes.Count(reply, []byte{'\n'}) != 1 {
+			t.Fatalf("version %d: the headset answers %q, %v", v, reply, err)
+		}
+		if !scan.Scan() || scan.Text() != "old "+string(app) {
+			t.Fatalf("version %d: the headset tells its user %q", v, scan.Text())
+		}
 	}
 	known := &book{}
 	asks := 0

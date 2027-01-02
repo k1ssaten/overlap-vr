@@ -536,10 +536,14 @@ func (e *Engine) status(now float64) Status {
 	if s.Driver && s.Running && now-since >= 6 {
 		s.Restart = !v.SteamVR && now-seen >= 6 || v.TapFailed || requested && v.Stations == 0 || session != 0 && e.Store.Replaced() == session
 	}
-	var update bool
-	v.Pairing, update = e.client.Prompt()
-	if !v.Linked && update {
+	var old link.Old
+	v.Pairing, old = e.client.Prompt()
+	switch {
+	case v.Linked:
+	case old == link.OldHeadset:
 		v.Say = align.UpdateHeadset
+	case old == link.OldPC:
+		v.Say = align.UpdatePC
 	}
 	out := Status{View: v, HeadsetAsleep: e.client.HeadsetAsleep(), Setup: s, StationPower: e.power.Status()}
 	out.SettingsUnreadable = s.Unknown && delayed && !e.Store.Loaded()

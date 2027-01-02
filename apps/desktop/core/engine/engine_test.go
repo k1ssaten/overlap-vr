@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -534,7 +535,12 @@ func TestGiveThePairedHeadsetTimeToAnswer(t *testing.T) {
 	}
 }
 
-func TestManualAddressShowsHeadsetUpdateOnProtocolMismatch(t *testing.T) {
+func TestManualAddressShowsWhichAppIsOld(t *testing.T) {
+	t.Run("headset", func(t *testing.T) { mismatch(t, 2, align.UpdateHeadset) })
+	t.Run("PC", func(t *testing.T) { mismatch(t, 4, align.UpdatePC) })
+}
+
+func mismatch(t *testing.T, version int, say align.Say) {
 	e := New(Options{Data: t.TempDir(), Log: slog.New(slog.DiscardHandler)})
 	listener, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -557,13 +563,13 @@ func TestManualAddressShowsHeadsetUpdateOnProtocolMismatch(t *testing.T) {
 	if err := json.NewDecoder(conn).Decode(&hello); err != nil || hello.V != 3 {
 		t.Fatalf("unexpected greeting: %+v, %v", hello, err)
 	}
-	if _, err := io.WriteString(conn, "{\"t\":\"hello\",\"v\":2,\"id\":\"hs\",\"why\":\"Please update the PC app\"}\n"); err != nil {
+	if _, err := fmt.Fprintf(conn, "{\"t\":\"hello\",\"v\":%d,\"id\":\"hs\"}\n", version); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := conn.Read(make([]byte, 1)); n != 0 || err != io.EOF {
 		t.Fatalf("expected close after greeting, got %d bytes, %v", n, err)
 	}
-	if v := e.Status().View; v.Say != align.UpdateHeadset || v.Linked || v.Pairing != nil || len(e.Store.Headsets()) != 0 {
+	if v := e.Status().View; v.Say != say || v.Linked || v.Pairing != nil || len(e.Store.Headsets()) != 0 {
 		t.Fatalf("protocol mismatch: %+v", v)
 	}
 }

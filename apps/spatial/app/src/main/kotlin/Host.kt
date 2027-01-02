@@ -72,7 +72,13 @@ class Host(
 
         fun canAsk(): Boolean = true
 
-        fun updatePC() {}
+        /** The two apps cannot talk, because this one is too old for the other. */
+        fun outdated(app: Old) {}
+    }
+
+    enum class Old(val app: String) {
+        PC("PC"),
+        HEADSET("headset"),
     }
 
     interface Events {
@@ -94,7 +100,7 @@ class Host(
     private val pending = LinkedHashSet<Link>()
     private var asking: Link? = null
     private var tryAfter = 0.0
-    private var updateShown = false
+    private var outdated: Old? = null
     private var tcp: ServerSocket? = null
     private var udp: DatagramSocket? = null
     @Volatile private var link: Link? = null
@@ -369,12 +375,15 @@ class Host(
             return false
         }
         val reply = JSONObject().put("t", "hello").put("v", VERSION).put("id", id)
-        if (hello.integer("v", 0..Int.MAX_VALUE) != VERSION) {
-            l.greet(reply.put("why", "Please update the PC app"))
+        val version = hello.integer("v", 0..Int.MAX_VALUE)
+        if (version != VERSION) {
+            val old = if (version < VERSION) Old.PC else Old.HEADSET
+            l.greet(reply.put("why", "Please update the ${old.app} app"))
             synchronized(this) {
-                if (!updateShown) {
-                    updateShown = true
-                    keys.updatePC()
+                // The PC asks again and again. Once is enough for the user.
+                if (outdated != old) {
+                    outdated = old
+                    keys.outdated(old)
                 }
             }
             return false

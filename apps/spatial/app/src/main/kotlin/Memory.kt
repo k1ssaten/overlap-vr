@@ -291,11 +291,11 @@ class Memory(context: Context) : Host.Keys {
 
     override fun canAsk() = Foreground.visible
 
-    override fun updatePC() {
+    override fun outdated(app: Host.Old) {
         android.os.Handler(application.mainLooper).post {
             android.widget.Toast.makeText(
                     application,
-                    R.string.update_pc,
+                    if (app == Host.Old.PC) R.string.update_pc else R.string.update_headset,
                     android.widget.Toast.LENGTH_LONG,
                 )
                 .show()

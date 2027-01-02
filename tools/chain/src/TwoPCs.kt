@@ -37,8 +37,8 @@ private class Peers : Host.Keys, Host.Events {
 
     override fun allow(code: String, deadline: Double): String? = error("already paired")
 
-    override fun updatePC() {
-        changes.add("update")
+    override fun outdated(app: Host.Old) {
+        changes.add("old ${app.app}")
     }
 
     override fun connected(id: String, pc: String, app: String?) {
@@ -198,12 +198,13 @@ fun main() {
                 accept.invoke(host, listener.accept())
                 return PC(socket, id)
             }
-            connect("a").use { old ->
-                val reply = checkNotNull(old.greet(2))
+            // The app with the lower version is the one to update. The PC asks again and again, the user is told once.
+            for ((version, app) in listOf(2 to "PC", 2 to null, 4 to "headset", 4 to null)) connect("a").use { other ->
+                val reply = checkNotNull(other.greet(version))
                 check(reply.optString("t") == "hello" && reply.optInt("v") == 3)
-                check(reply.optString("why").isNotBlank() && !reply.has("pub"))
-                check(old.read() == null)
-                check(peers.changes.poll() == "update")
+                check(reply.optString("why") == "Please update the ${if (version < 3) "PC" else "headset"} app" && !reply.has("pub"))
+                check(other.read() == null)
+                check(peers.changes.poll() == app?.let { "old $it" })
             }
             connect("a").use { a ->
                 a.hello()

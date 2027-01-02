@@ -46,6 +46,8 @@ private class Link : Host.Keys, Host.Events {
 
     override fun forget(pc: String) = keys.remove(pc) != null
 
+    override fun outdated(app: Host.Old) = println("old ${app.app}")
+
     /** run.py says "allow" when the page of the PC shows the same code. */
     override fun allow(code: String, deadline: Double): String? {
         println("code $code")
