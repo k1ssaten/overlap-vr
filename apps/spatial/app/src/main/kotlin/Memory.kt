@@ -8,13 +8,9 @@ import androidx.compose.runtime.setValue
 import io.github.haor.overlap.core.Accuracy
 import io.github.haor.overlap.core.EyeShift
 import io.github.haor.overlap.core.LensRecord
-import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Move
 import io.github.haor.overlap.core.SelfCal
-import io.github.haor.overlap.core.Target
-import io.github.haor.overlap.core.norm
 import io.github.haor.overlap.core.quatMatrix
-import io.github.haor.overlap.core.sub
 import java.io.File
 import java.io.IOException
 import kotlin.math.sqrt
@@ -77,136 +73,66 @@ private fun JSONArray.numbers(n: Int): DoubleArray {
 
 fun json(v: DoubleArray) = JSONArray().apply { v.forEach { put(if (it.isFinite()) it else 0.0) } }
 
-/**
- * A base station: as the PC lists it, or at its place in the headset's world. [number] is what the
- * user reads beside it during the measurement, 0: nothing.
- */
-class Station(
-    val id: String,
-    val kind: Int,
-    val at: Move,
-    val seen: Int = 0,
-    internal val number: Int = 0,
-) {
-    fun json(): JSONObject =
-        JSONObject()
-            .put("id", id)
-            .put("kind", kind)
-            .put("p", json(at.p))
-            .put("q", json(wxyz(at.r)))
-            .put("seen", seen)
-            .apply { if (number > 0) put("n", number) }
+fun Station.json(): JSONObject =
+    JSONObject()
+        .put("id", id)
+        .put("kind", kind)
+        .put("p", json(at.p))
+        .put("q", json(wxyz(at.r)))
+        .put("seen", seen)
+        .apply { if (number > 0) put("n", number) }
 
-    companion object {
-        fun pose(o: JSONObject): Move {
-            val q = o.getJSONArray("q").numbers(4)
-            if (q.sumOf { it * it } !in .99..1.01) throw JSONException("invalid rotation")
-            return Move(matrix(q), o.getJSONArray("p").numbers(3))
-        }
+fun Station.Companion.pose(o: JSONObject): Move {
+    val q = o.getJSONArray("q").numbers(4)
+    if (q.sumOf { it * it } !in .99..1.01) throw JSONException("invalid rotation")
+    return Move(matrix(q), o.getJSONArray("p").numbers(3))
+}
 
-        fun list(a: JSONArray): List<Station> {
-            // OpenHouse and Lighthouse 2.0 have at most 16 station slots.
-            if (a.length() > 16) throw JSONException("too many stations")
-            val ids = HashSet<String>()
-            return List(a.length()) {
-                val o = a.getJSONObject(it)
-                val station =
-                    Station(
-                        o.text("id", 128),
-                        o.integer("kind", 0..2, 0),
-                        pose(o),
-                        o.integer("seen", 0..Int.MAX_VALUE, 0),
-                    )
-                if (station.id.isBlank() || !ids.add(station.id))
-                    throw JSONException("invalid station id")
-                station
-            }
-        }
-
-        fun json(l: List<Station>) = JSONArray().apply { l.forEach { put(it.json()) } }
+fun Station.Companion.list(a: JSONArray): List<Station> {
+    // OpenHouse and Lighthouse 2.0 have at most 16 station slots.
+    if (a.length() > 16) throw JSONException("too many stations")
+    val ids = HashSet<String>()
+    return List(a.length()) {
+        val o = a.getJSONObject(it)
+        val station =
+            Station(
+                o.text("id", 128),
+                o.integer("kind", 0..2, 0),
+                pose(o),
+                o.integer("seen", 0..Int.MAX_VALUE, 0),
+            )
+        if (station.id.isBlank() || !ids.add(station.id))
+            throw JSONException("invalid station id")
+        station
     }
 }
 
-/**
- * Where the stations were found, and in which world of the headset. others: the same places with
- * the names in another order, which fit worse by margin. list: what the PC told at that time.
- */
-class Found(
-    val room: String,
-    val stations: List<Station>,
-    val others: List<List<Station>> = emptyList(),
-    val margin: Double = 0.0,
-    val list: List<Station> = emptyList(),
-    val sd: Double = 0.0,
-    val at: Double = bootTime(),
-    /** The stations as they really stand, for the picture. */
-    val bodies: List<Target> = emptyList(),
-    /** The error to expect at a hand of the user, m. */
-    val hand: Double? = null,
-    /** See [io.github.haor.overlap.core.Sightings.seasoned]. */
-    val seasoned: Boolean = false,
-    /** ID left out of the placement because its listed position disagrees with the survey. */
-    val misplaced: String? = null,
-    /** Views that confirm a listed place for display only. The solver did not use them. */
-    val confirmed: Map<String, Int> = emptyMap(),
-    /** In-memory identity of this survey, through changes of tracking frame and recall. */
-    internal val surveyId: Any = Any(),
-) {
-    /** The pictures cannot tell in which order the names belong to the places. */
-    val uncertain
-        get() = others.isNotEmpty() && margin < Live.PLAIN
+fun Station.Companion.json(l: List<Station>) = JSONArray().apply { l.forEach { put(it.json()) } }
 
-    /**
-     * The names of the stations at these places. SteamVR can list them in another order than at the
-     * time of the measurement. In a symmetric room the PC finds out which name belongs where.
-     */
-    fun namesAt(places: List<DoubleArray>) =
-        if (others.isNotEmpty()) emptyList()
-        else places.mapNotNull { p -> stations.firstOrNull { norm(sub(it.at.p, p)) < .5 }?.id }
-
-    fun message(
-        revision: Long,
-        trackingSD: Double?,
-        rollback: Boolean = false,
-        current: Accuracy? = null,
-    ): JSONObject =
-        JSONObject()
-            .put("t", "a")
-            .put("revision", revision)
-            .put("room", room)
-            .put("from", "camera")
-            .put("sd", sd)
-            .put("age", bootTime() - at)
-            .put("stations", Station.json(stations))
-            .apply {
-                if (misplaced != null) put("misplaced", misplaced)
-                if (trackingSD != null) put("trackingSD", trackingSD)
-                if (!rollback) errors(current)
-                if (rollback) put("rollback", true)
-                if (others.isNotEmpty()) {
-                    put("others", JSONArray().apply { others.forEach { put(Station.json(it)) } })
-                    put("margin", margin)
-                }
+fun Found.message(
+    revision: Long,
+    trackingSD: Double?,
+    rollback: Boolean = false,
+    current: Accuracy? = null,
+): JSONObject =
+    JSONObject()
+        .put("t", "a")
+        .put("revision", revision)
+        .put("room", room)
+        .put("from", "camera")
+        .put("sd", sd)
+        .put("age", bootTime() - at)
+        .put("stations", Station.json(stations))
+        .apply {
+            if (misplaced != null) put("misplaced", misplaced)
+            if (trackingSD != null) put("trackingSD", trackingSD)
+            if (!rollback) errors(current)
+            if (rollback) put("rollback", true)
+            if (others.isNotEmpty()) {
+                put("others", JSONArray().apply { others.forEach { put(Station.json(it)) } })
+                put("margin", margin)
             }
-
-    /** The same answer after the world of the headset has moved. */
-    fun moved(room: String, by: Move) =
-        Found(
-            room,
-            stations.map { Station(it.id, it.kind, by * it.at, it.seen) },
-            others.map { o -> o.map { Station(it.id, it.kind, by * it.at, it.seen) } },
-            margin,
-            list,
-            sd,
-            at,
-            bodies.map { Target(by * it.at, it.part, it.known, it.shape) },
-            hand,
-            seasoned,
-            misplaced,
-            confirmed,
-            surveyId,
-        )
-}
+        }
 
 internal fun JSONObject.errors(accuracy: Accuracy?) {
     if (accuracy == null) return

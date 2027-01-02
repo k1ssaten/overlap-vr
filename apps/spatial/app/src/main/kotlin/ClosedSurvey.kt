@@ -70,32 +70,22 @@ internal class ClosedSurvey(
     private val visit: SurveyVisit,
     private val views: LensSurvey,
     /** The pictures and the lens of the published answer. */
-    val sight: Sightings,
+    override val sight: Sightings,
     private val keep: (SelfCal.Estimate) -> Unit = SelfCal.Estimate::keep,
     private val ready: () -> Boolean = { visit.current() && Hub.cameraReady() },
     /** The last estimate of the visit itself. It waits for the worker. */
     private val pending: () -> SelfCal.Estimate?,
-) {
-    fun current() = visit.current()
-
-    class Result(val sight: Sightings, val corrected: Progress?) {
-        fun survey(prior: Survey, changes: List<Leap.Jump>): Survey {
-            val fit = corrected?.correction(prior.fit) ?: prior.fit
-            val known = corrected?.known ?: prior.known
-            val views = sight.backdrops.around(known.bodies, changes)
-            val rivals = sight.backdrops.unlisted(known.bodies, sight.spotted, changes)
-            return Survey(fit, known, prior.floor, prior.headY, views, prior.stationary, rivals)
-        }
-    }
+) : SurveyReview {
+    override fun current() = visit.current()
 
     /** The surroundings at the end of the visit. They need no fit and no networks. */
-    fun surroundings() = views.surroundingsWith(sight)
+    override fun surroundings() = views.surroundingsWith(sight)
 
-    fun review(
-        refine: ((Sightings) -> Progress?)? = null,
-        source: Sightings = sight,
+    override fun review(
+        refine: ((Sightings) -> Progress?)?,
+        source: Sightings,
         current: () -> Boolean,
-    ): Result? {
+    ): SurveyReview.Result? {
         fun active() = !visit.superseded && current() && ready()
         if (!active()) return null
         return try {
@@ -116,10 +106,18 @@ internal class ClosedSurvey(
             // A visit that went on after an answer has the views from before only here.
             if (target !== source) target.backdrops.keep(source.backdrops)
             if (!active()) return null
-            Result(target, corrected)
+            SurveyReview.Result(target, corrected)
         } catch (e: Exception) {
             Log.e(TAG, "camera-free survey", e)
             null
         }
     }
+}
+
+internal fun SurveyReview.Result.survey(prior: Survey, changes: List<Leap.Jump>): Survey {
+    val fit = corrected?.correction(prior.fit) ?: prior.fit
+    val known = corrected?.known ?: prior.known
+    val views = sight.backdrops.around(known.bodies, changes)
+    val rivals = sight.backdrops.unlisted(known.bodies, sight.spotted, changes)
+    return Survey(fit, known, prior.floor, prior.headY, views, prior.stationary, rivals)
 }

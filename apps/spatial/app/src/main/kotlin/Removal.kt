@@ -103,11 +103,3 @@ internal class StationFocus {
         request = null
     }
 }
-
-// Undo republishes the solve. Its inputs include gravity and even a disputed station
-// that was left out of the answer sent to the PC.
-internal fun Found.canUndo(pictures: Seen?, current: List<Station>): Boolean {
-    if (misplaced == null) return sameSurvey(list, current)
-    val original = pictures?.tried ?: return false
-    return sameSurvey(original, current) && sameSurvey(list, current.filterNot { it.id == misplaced })
-}

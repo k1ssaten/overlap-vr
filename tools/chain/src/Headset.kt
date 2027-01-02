@@ -131,7 +131,7 @@ private class Headset(val host: Host, val early: Boolean, val watch: Watch) {
                     if (!it.fits(list)) {
                         found = null
                         keep = null
-                        tell(Found(room, emptyList()))
+                        tell(Found(room, emptyList(), at = bootTime()))
                     } else if (first) tell(it)
                 }
             }
@@ -231,6 +231,7 @@ private class Headset(val host: Host, val early: Boolean, val watch: Watch) {
                     layout,
                     sd,
                     bodies = bodiesOf(p),
+                    at = bootTime(),
                 )
             keep = p.known?.let { Keep(it, f.at, h.p) }
             found = f

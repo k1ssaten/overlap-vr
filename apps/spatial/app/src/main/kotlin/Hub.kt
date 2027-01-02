@@ -6,7 +6,6 @@ import android.net.wifi.WifiManager
 import android.os.SystemClock
 import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.Foreground.visible
-import kotlin.math.PI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -23,8 +22,6 @@ fun awakeTime() = System.nanoTime() * 1e-9
  * receiver only needs Wake. Drain notes before sending, outside its lock.
  */
 internal val outgoing = Batches()
-
-internal fun degrees(a: Double) = a * 180 / PI
 
 internal fun requireOutgoing() =
     check(Thread.holdsLock(outgoing)) { "Hold outgoing while publishing the room, poses or fit" }

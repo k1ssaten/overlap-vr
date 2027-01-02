@@ -35,7 +35,7 @@ private fun mixedList() {
             check(s.kind == station.kind && s.seen > 0)
             check(norm(sub(s.at.p, station.at.p)) < .002)
         }
-        val found = Found("room", answer, list = list, bodies = bodiesOf(fit))
+        val found = Found("room", answer, list = list, bodies = bodiesOf(fit), at = bootTime())
         val corrected = list.map { Station(it.id, 1, it.at) }
         check(!found.fits(corrected) && found.canRefit(corrected))
     }

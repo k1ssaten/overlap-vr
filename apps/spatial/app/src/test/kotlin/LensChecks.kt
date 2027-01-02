@@ -91,7 +91,7 @@ fun main() {
         guide.next(10.2, Move.NONE, rejected).let { it.step == Step.FIND && it.targets.isEmpty() }
     )
 
-    val change = ClosedSurvey.Result(Sightings(rig), progress)
+    val change = SurveyReview.Result(Sightings(rig), progress)
     val final = change.survey(initial, emptyList())
     check(final.stationary === frame && final.seeing(final.backdrops).stationary === frame)
     check(Survey(original(), old, -.2, 1.6, initial.backdrops).stationary == null)
@@ -106,7 +106,7 @@ fun main() {
     check(restored.rig.n.contentEquals(rig.n) && restored.shape.name == now.shape.name)
     check(restored.bodies.indices.all { restored.bodies[it].p.contentEquals(bodies[it].p) })
     check(restored.handSpread == now.handSpread)
-    val unchanged = ClosedSurvey.Result(Sightings(base), null).survey(initial, emptyList())
+    val unchanged = SurveyReview.Result(Sightings(base), null).survey(initial, emptyList())
     check(unchanged.fit === first && unchanged.known === old)
 
     val vote = checkNotNull(Housing.read("2.new", .7))

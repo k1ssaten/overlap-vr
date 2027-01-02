@@ -239,6 +239,7 @@ internal object Remembered {
                 o.getDouble("sd"),
                 misplaced = o.opt("misplaced") as? String,
                 confirmed = stations.confirmedViews(o.optJSONObject("confirmed")?.let { it::opt }),
+                at = bootTime(),
             )
         val frame =
             try {

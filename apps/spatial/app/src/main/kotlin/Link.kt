@@ -283,7 +283,7 @@ internal object Link : Host.Events {
         clearChecks()
         Numbers.clear()
         progress("idle", emptyList(), places = emptyList())
-        if (withdraw) tell(Found(Hub.room, emptyList()))
+        if (withdraw) tell(Found(Hub.room, emptyList(), at = bootTime()))
     }
 
     fun sendHeads() = outgoing.send(host, Hub.room, Hub.rechecking)
@@ -474,7 +474,7 @@ internal object Link : Host.Events {
             val empty = replies.newLink()
             outgoing.newLink()
             peer = AllowedPC(id, pc.ifEmpty { "PC" })
-            if (empty) tell(Found(Hub.room, emptyList()))
+            if (empty) tell(Found(Hub.room, emptyList(), at = bootTime()))
             changed()
         }
     }

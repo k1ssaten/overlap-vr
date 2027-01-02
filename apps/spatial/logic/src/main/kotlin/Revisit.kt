@@ -14,13 +14,16 @@ import io.github.haor.overlap.core.norm
 import io.github.haor.overlap.core.settle
 import io.github.haor.overlap.core.sub
 import io.github.haor.overlap.core.turnOf
+import kotlin.math.PI
 
 /** One look at the surroundings is this good, m and deg. Below it the world has not moved. */
 private const val SAME_PLACE = .035
 private const val SAME_TURN = 1.0
 
+fun degrees(a: Double) = a * 180 / PI
+
 /** A full survey survives a change of world. There are no pictures or camera handles here. */
-internal class Survey(
+class Survey(
     val fit: Found,
     val known: Known,
     val floor: Double,
@@ -124,7 +127,7 @@ internal class Survey(
                     !matches(listed)
             )
                 null
-            else place(old.room, answer, listed, old)
+            else place(old.room, answer, listed, old, old.at)
         }
     }
 
@@ -134,7 +137,7 @@ internal class Survey(
         answer: Recall.Result,
         list: List<Station>,
         previous: Found? = null,
-        at: Double = previous?.at ?: bootTime(),
+        at: Double,
     ): Found? {
         if (fit.misplaced != null && !matches(list)) return null
         val excluded = excluded(list)
@@ -194,7 +197,7 @@ internal class Survey(
 }
 
 /** Display only. One recovery owns the evidence, including the pauses between finder bursts. */
-internal class RecallSight {
+class RecallSight {
     private var previous = Double.NEGATIVE_INFINITY
     private var positive = false
     private var seen = Double.NEGATIVE_INFINITY
@@ -246,7 +249,7 @@ internal class RecallSight {
 }
 
 /** One short session at a time. Publish only if this search still owns the tracking frame. */
-internal class Revisit(
+class Revisit(
     val survey: Survey,
     val pairOnly: Boolean,
     @Volatile
@@ -293,7 +296,7 @@ private fun change(from: List<Station>, to: List<Station>): Move {
 }
 
 /** How far the user would be off with the old places, m. Null: the world has moved. */
-internal fun Found.unmoved(previous: Found, head: DoubleArray): Double? {
+fun Found.unmoved(previous: Found, head: DoubleArray): Double? {
     val by = change(previous.stations, stations)
     val off = norm(sub(by.at(head), head))
     return off.takeIf { it < SAME_PLACE && degrees(norm(turnOf(by.r))) < SAME_TURN }
@@ -303,7 +306,7 @@ internal fun Found.unmoved(previous: Found, head: DoubleArray): Double? {
  * A small correction must not reset the PC's head match. Every plausible order must show a large
  * jump before we retire the old frame.
  */
-internal fun Found.anotherWorld(previous: Found, head: DoubleArray, sd: Double): Boolean {
+fun Found.anotherWorld(previous: Found, head: DoubleArray, sd: Double): Boolean {
     val from =
         listOf(previous.stations) +
             if (previous.margin < Live.PLAIN) previous.others else emptyList()

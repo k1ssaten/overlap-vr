@@ -27,10 +27,8 @@ import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.core.Recall
 import io.github.haor.overlap.core.ReturnLog
 import io.github.haor.overlap.core.Sightings
-import io.github.haor.overlap.core.Spotted
 import io.github.haor.overlap.core.Standing
 import io.github.haor.overlap.core.Target
-import io.github.haor.overlap.core.Wake
 import io.github.haor.overlap.core.canReplace
 import io.github.haor.overlap.core.conflictingStation
 import io.github.haor.overlap.core.corrects
@@ -49,171 +47,6 @@ import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.sqrt
 
-internal enum class Rejection { LIST, ACCURACY }
-
-/**
- * What was seen in one world of the headset. With it the answer for a list of stations that comes
- * later needs no new look.
- */
-internal data class Seen(
-    val room: String,
-    val sight: Sightings,
-    val until: Double = Double.POSITIVE_INFINITY,
-    val tried: List<Station>? = null,
-    val pending: ClosedSurvey? = null,
-    val offline: PendingSweep? = null,
-    val conflict: String? = null,
-    val placing: Boolean = false,
-    val rejection: Rejection? = null,
-    private val gapAt: Double? = null,
-    private val measuredBeforeSleep: Double? = null,
-    private val mapRoom: String? = null,
-) {
-    // The pictures can cross a world change. The answer calculated in the old world cannot.
-    fun afterWorldChange(
-        previous: String? = null,
-        gap: Double? = null,
-        measuredAt: Double? = null,
-    ) =
-        if (offline == null || until.isFinite()) null
-        else
-            copy(
-                sight = offline.sight,
-                pending = null,
-                tried = null,
-                placing = false,
-                gapAt = gap?.takeIf { room == previous && offline.complete },
-                // The sleep clock can advance repeatedly before the next display interval.
-                measuredBeforeSleep =
-                    if (measuredAt == null || !offline.complete) null
-                    else measuredBeforeSleep ?: measuredAt.takeIf { room == previous },
-                mapRoom = null,
-            )
-
-    // A fresh map comparison must cover this gap and every transition since the sweep.
-    fun acrossGap(world: String, now: Double, tracking: Pause): Seen? {
-        val start = gapAt ?: return null
-        if (room == world || tracking.afterSleep(now, now - start) != Pause.Room.FOUND) return null
-        return copy(room = world, tried = null, placing = false)
-    }
-
-    fun reliesOnMap(world: String) = mapRoom == world || gapAt != null && room == world
-
-    // The list can come minutes after the only fresh comparison. Keep the pictures in their
-    // original frame so that ordinary placement is available at every step.
-    fun afterSleep(world: String, now: Double, wake: Wake, tracking: Pause): Seen {
-        if (measuredBeforeSleep == null || mapRoom != null) return this
-        return when (tracking.afterSleep(now, wake.awake(now))) {
-            Pause.Room.UNKNOWN -> this
-            Pause.Room.FOUND -> copy(mapRoom = world)
-            else -> withoutMap()
-        }
-    }
-
-    fun withoutMap() =
-        if (measuredBeforeSleep == null) this else copy(measuredBeforeSleep = null, mapRoom = null)
-
-    fun onMap(
-        fit: Found,
-        full: Survey,
-        now: Double,
-        position: DoubleArray?,
-        tracking: Pause,
-    ): Kept<Found>? {
-        val at = measuredBeforeSleep ?: return null
-        if (mapRoom != fit.room || position == null || fit.uncertain) return null
-        return Kept(fit, full.known, at, position, tracking = tracking).takeIf {
-            it.resume(full.known, now, position)
-        }
-    }
-
-    fun needsPlacement(world: String) = room != world && offline != null
-
-    // Sleep can cancel the final lens fit before it rebuilds the surroundings in sight.
-    val surroundings
-        get() = offline?.surroundings ?: sight.backdrops
-
-    fun rejects(session: StationSession, now: Double) =
-        rejection != null &&
-            tried != null &&
-            tried === session.measurement &&
-            session.settledFor(offline?.count ?: 2, now)
-
-    fun placingIn(session: StationSession, world: String) =
-        placing && needsPlacement(world) && tried != null && tried === session.measurement
-
-    // Give the user time to put the headset on. The correction clock starts at recognition.
-    fun placed(session: StationSession, now: Double): Seen {
-        val partial = session.guide.size < checkNotNull(offline).count
-        return copy(
-            placing = false,
-            measuredBeforeSleep = null,
-            mapRoom = null,
-            until = if (partial) until else session.deadline(now, until, sight.groups),
-        )
-    }
-
-    fun reusable(world: String, now: Double, previous: Found, next: List<Station>) =
-        (room == world || needsPlacement(world)) &&
-            now < until &&
-            (!until.isFinite() || previous.canRefit(next))
-
-    fun retry(
-        session: StationSession,
-        world: String,
-        fit: Found? = null,
-        confirmed: Boolean = false,
-    ): Boolean {
-        if (!session.needsSolve(tried)) return false
-        val foreign = room != world
-        if (foreign && (!needsPlacement(world) || session.provisional)) return false
-        // Old-frame crops cannot refine the current placement. Keep even a pending map check
-        // through small corrections. In the capture frame, wait for the PC's confirmation.
-        // Compare with the installed list so successive small corrections still accumulate.
-        if (
-            fit != null && fit.room == world && tried === fit.list &&
-                (foreign || confirmed && until.isFinite()) &&
-                !session.provisional && !requested && rejection == null && conflict == null &&
-                sameSurvey(fit.list, session.live, distance = CORRECTION_LIMIT)
-        )
-            return false
-        return true
-    }
-
-    private var interruptedList: List<Station>? = null
-    private var interruptedAt = Double.NEGATIVE_INFINITY
-    private var delay = .0
-    private var requested = false
-
-    fun due(list: List<Station>, now: Double) =
-        list !== interruptedList || now - interruptedAt >= if (requested) 1.0 else delay
-
-    fun request() {
-        requested = true
-    }
-
-    fun afterSolve(
-        list: List<Station>,
-        now: Double,
-        completed: Boolean,
-        rejection: Rejection?,
-        conflict: String?,
-    ): Seen {
-        if (completed)
-            return copy(
-                tried = list,
-                conflict = conflict,
-                placing = false,
-                rejection = if (conflict != null) Rejection.LIST else rejection,
-            )
-        delay = if (list !== interruptedList) 5.0 else min(delay * 2, 60.0)
-        interruptedList = list
-        interruptedAt = now
-        requested = false
-        return this
-    }
-}
-
 /** A full search lasts this long, s; the pause after it grows from REST. */
 private const val ALONE = 60.0
 private const val REST = 20.0
@@ -221,8 +54,6 @@ private const val REST = 20.0
 private const val MISSES = 16
 /** With a survey a full search ends when it meets no station for this long, s. */
 private const val VAIN = 10.0
-/** How long a measurement that the user has left can go on, s. */
-private const val LEFT = 180.0
 /** A measurement goes on when the world moves less than this, m and rad. */
 private const val MIXED = .03
 private const val TURNED = PI / 180
@@ -343,31 +174,6 @@ private fun Hub.reportReturn(now: Double): ReturnLog {
     return ReturnLog(cause, if (wake) on else now, now).also { report = it }
 }
 
-// The guide may have a count and a time before the PC supplies the list for a fit.
-internal data class Measurement(
-    val count: Int = 0,
-    val at: Double = 0.0,
-    val fit: Found? = null,
-    val places: List<Station> = emptyList(),
-) {
-    constructor(places: List<Station>, at: Double, fit: Found? = null) :
-        this(places.size, at, fit, places)
-
-    fun windowPlaces(live: List<Station>) = if (count > 0) places else live
-
-    /** Extra views can widen a sweep. Use them only if every measured station is still complete. */
-    fun updated(spotted: List<Spotted>): Measurement? {
-        val left = spotted.filter { it.enoughAlone }.mapNotNull { it.body }.toMutableList()
-        val latest =
-            places.map { station ->
-                val i = left.indexOfFirst { near(station.at, it) }
-                if (i < 0) return null
-                Station("", 0, left.removeAt(i), number = station.number)
-            }
-        return copy(places = latest)
-    }
-}
-
 private var measurement by mutableStateOf(Measurement())
 val Hub.found
     get() = measurement.fit
@@ -386,54 +192,6 @@ internal val Hub.windowPlaces
     get() = measurement.windowPlaces(Link.places)
 
 @Volatile private var seen: Seen? = null
-
-internal enum class SweepStorage {
-    NONE,
-    SAVING,
-    SAVED,
-    FAILED,
-    PREVIOUS,
-}
-
-/** Keep the old room out of the guide until the replacement is saved or the capture ends. */
-internal data class PreviousMeasurement(
-    val visit: VisitStart,
-    val world: String,
-    val result: Measurement,
-    val tracker: Kept<Found>?,
-    val remembered: Survey?,
-    val pictures: Seen?,
-    val storage: SweepStorage,
-    val recovered: Boolean,
-    val places: List<Station> = emptyList(),
-    val provisional: Boolean = false,
-    val numbers: List<DoubleArray> = emptyList(),
-    val writes: Int = 0,
-    val closed: Boolean = false,
-    val capture: Any = Any(),
-) {
-    fun restore(current: String, now: Double): PreviousMeasurement? {
-        // A failed first visit still has useful pictures in memory.
-        if (
-            visit.complete &&
-                (!closed ||
-                    writes > 0 ||
-                    result.fit == null && remembered == null && pictures == null)
-        )
-            return null
-        if (world == current) return this
-        val waiting = pictures?.afterWorldChange()
-        return copy(
-            result = waiting?.offline?.let { Measurement(it.count, now) } ?: Measurement(),
-            tracker = null,
-            pictures = waiting,
-            storage = if (waiting == null) SweepStorage.NONE else storage,
-            recovered = false,
-            places = emptyList(),
-            numbers = emptyList(),
-        )
-    }
-}
 
 // The guide has exclusive use of the cameras from resume to finishCapture.
 private var previous: PreviousMeasurement? = null
@@ -516,18 +274,6 @@ private fun saveOffline(record: PendingSweep) {
             written(ok)
         }
     }
-}
-
-/** Pictures can cross a short interruption, but never a change of tracking world. */
-internal class Unfinished(
-    private val world: String,
-    private val sight: Sightings,
-    at: Double,
-    val fromGuide: Boolean = true,
-) {
-    val until = at + LEFT
-
-    fun resume(room: String, now: Double) = sight.takeIf { room == world && now < until }
 }
 
 private var left by mutableStateOf<Unfinished?>(null)
@@ -724,10 +470,10 @@ private fun keepRoom(next: Survey?) {
 }
 
 /** A visit without an answer, from which only the cameras can be learned. */
-@Volatile private var unanswered: ClosedSurvey? = null
+@Volatile private var unanswered: SurveyReview? = null
 
 /** The deferred copies wait for the helper. A headset that never finishes needs them the most. */
-internal fun Hub.afterVisit(job: ClosedSurvey) {
+internal fun Hub.afterVisit(job: SurveyReview) {
     synchronized(outgoing) {
         val s = seen
         if (!job.current()) return
@@ -758,7 +504,7 @@ internal fun Hub.referenceFor(world: String, list: List<Station>, eye: DoubleArr
         old.standing(k.keep.error(bootTime(), eye))
     }
 
-private fun Hub.finishVisit(s: Seen, job: ClosedSurvey) {
+private fun Hub.finishVisit(s: Seen, job: SurveyReview) {
     android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
     val held = s.copy(pending = null)
     val original =
@@ -1356,7 +1102,8 @@ internal fun Hub.withdrawStation(start: VisitStart, at: DoubleArray): () -> Unit
         start.complete = complete
         start.answered = answered
         if (complete) {
-            if (pictures?.offline != null) saveOffline(pictures.offline)
+            val record = pictures?.offline
+            if (record != null) saveOffline(record)
             else if (remembered != null) keepRoom(remembered)
         }
         restoreGuide()
@@ -1454,10 +1201,11 @@ private fun Hub.releasePrevious() {
 internal fun Hub.finishCapture(world: String, unfinished: Sightings?) =
     synchronized(outgoing) {
         val last = seen
-        if (last?.offline != null && last.room == world && room == world && found == null) {
+        val offline = last?.offline
+        if (offline != null && last.room == world && room == world && found == null) {
             val updated = measurement.updated(last.sight.spotted)
             if (updated != null) measurement = updated
-            else seen = last.copy(sight = last.offline.sight)
+            else seen = last.copy(sight = offline.sight)
         }
         releasePrevious()
         // Resume belongs to this attempt, even when cancellation restored a working fit.
@@ -1545,6 +1293,7 @@ fun Hub.answer(
             hand = known?.handSpread,
             seasoned = sight.seasoned,
             misplaced = excluded?.let { list[it].id },
+            at = bootTime(),
         )
     synchronized(outgoing) {
         if (!cameraService || room != world || !currentRoom()) return false
@@ -2131,7 +1880,7 @@ private fun Hub.conclude(
     // Tracking or the measurement may have changed while the walls were compared.
     if (result.confirmedBy != null && (result.confirmedBy !== mapFrame || task.survey !== survey))
         return
-    val candidate = task.survey.place(world, result, recoveryList)
+    val candidate = task.survey.place(world, result, recoveryList, at = bootTime())
     val old = kept
     val preferMap = old?.preferMap(task.survey.known, result, bootTime(), position) == true
     if ((preferMap || placingSweep || old?.keep?.needsRecall == true) && !result.paired) {

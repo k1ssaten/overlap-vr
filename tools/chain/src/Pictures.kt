@@ -88,7 +88,7 @@ private fun lateGeneration(list: List<Station>) {
     val measured = checkNotNull(solve(sight, unknown))
     check(measured.shape?.generation == "2")
     val fit =
-        Found("room", answerOf(unknown, measured), list = unknown, bodies = bodiesOf(measured))
+        Found("room", answerOf(unknown, measured), list = unknown, bodies = bodiesOf(measured), at = bootTime())
     check(fit.fits(unknown) && fit.fits(list))
     check(!fit.fits(first)) { "kept the 2.0 fit for a 1.0 station" }
     check(fit.canRefit(first) && fit.canRefit(first.take(1)))
@@ -97,7 +97,7 @@ private fun lateGeneration(list: List<Station>) {
     val corrected = checkNotNull(solve(sight, first))
     check(corrected.shape?.generation == "1")
     check(corrected.stations.map { it.seen } == measured.stations.map { it.seen })
-    val next = Found("room", answerOf(first, corrected), list = first, bodies = bodiesOf(corrected))
+    val next = Found("room", answerOf(first, corrected), list = first, bodies = bodiesOf(corrected), at = bootTime())
     check(next.fits(first) && next.fits(unknown) && !next.fits(list))
 
     // Only a newly reported third station tells the generation of this system.

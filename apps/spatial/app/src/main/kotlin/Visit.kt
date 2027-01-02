@@ -39,7 +39,7 @@ internal fun WindowPage.withResume(available: Boolean): WindowPage =
     else this
 
 /** Shared by both Stages and the window if the room stays covered. */
-internal class VisitStart(val action: WindowAction) {
+internal class VisitStart(val action: WindowAction) : SweepVisit {
     private var resume = action == WindowAction.RESUME
 
     /** Only the first capture started by the button ignores unfinished pictures. */
@@ -47,7 +47,7 @@ internal class VisitStart(val action: WindowAction) {
         get() = !resume
 
     /** A full sweep can replace the previous room before SteamVR supplies a list. */
-    @Volatile var complete = false
+    @Volatile override var complete = false
 
     /** This visit has already published an answer. */
     @Volatile var answered = false
