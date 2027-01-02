@@ -19,9 +19,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-internal const val DEPTH = 1.25
+const val DEPTH = 1.25
 
-internal class CardSize(
+class CardSize(
     val halfWidth: Double = .20,
     val halfHeight: Double = .09,
     val scale: Double = DEPTH,
@@ -39,7 +39,7 @@ internal class CardSize(
     }
 }
 
-internal data class Placement(
+data class Placement(
     val at: Move? = null,
     val scale: Double = DEPTH,
     val above: Boolean = false,
@@ -54,9 +54,9 @@ internal data class Placement(
     val half: Double = .0,
 )
 
-internal fun soft(dt: Double, time: Double) = 1 - exp(-dt / time)
+fun soft(dt: Double, time: Double) = 1 - exp(-dt / time)
 
-internal class Level(head: Move) {
+class Level(head: Move) {
     // Near the ceiling the horizon can flip on a small nod. Fade out roll correction
     // between 60 and 76 degrees so a reclining reader keeps the words and marks upright.
     private val horizon = hypot(head.r[3], head.r[4])
@@ -335,7 +335,7 @@ internal fun CardSize.belongs(card: Placement, p: Picture, frame: Level): Boolea
  * Whether the large card will have its place below the station that is measured now. This is asked before the
  * card is drawn: one that finds no place is drawn all the same, and gives way to the bar some pictures later.
  */
-internal fun largeFits(p: Picture): Boolean {
+fun largeFits(p: Picture): Boolean {
     val frame = Level(p.head)
     val at = CardSize.HIGHEST.atStation(p, frame, .0) ?: return false
     return CardSize.HIGHEST.belongs(at, p, frame)
@@ -357,7 +357,7 @@ internal fun CardSize.atStation(p: Picture, frame: Level, part: Double = 1.0): P
 }
 
 /** What the panel shows, and so where it belongs. */
-internal enum class CardKind {
+enum class CardKind {
     /** The known place comes back: near the light that brings it. */
     FOLLOWS,
     /** The words of a measurement, and of the check until the hands have their rings. */

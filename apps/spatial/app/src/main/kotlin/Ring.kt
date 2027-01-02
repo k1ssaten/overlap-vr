@@ -99,7 +99,7 @@ internal object Manner {
  * All places are directions from the eye, in the axes of the Stage. So the ring looks the same from
  * any distance, a step of the user does not leave it behind, and a turn of the head does not take it along.
  */
-internal class Ring {
+class Ring {
     /** The marks of the station inside: its face, the radius of the ticks as an angle, and how much of the outline is drawn. */
     class Lock(val face: Move, val radius: Double, val drawn: Double)
 
@@ -120,7 +120,7 @@ internal class Ring {
         var cy = .0
         var cz = -1.0
         /** One over its distance. */
-        var near = 1 / Field.FAR
+        var near = 1 / BAND_DISTANCE
         var bright = .0
         /** Its light while it wants nothing. */
         var rest = Manner.DIM
@@ -132,7 +132,7 @@ internal class Ring {
     private val points = List(COUNT, ::Point)
     private val middle = vec(.0, .0, -1.0)
     private val speed = vec(.0, .0, .0)
-    private var near = 1 / Field.FAR
+    private var near = 1 / BAND_DISTANCE
     private var radius = Manner.RADIUS * PX
     private var lively = 1.0
     /** How empty the ring is. Only then it breathes: beside a station it is quiet. */
@@ -249,7 +249,7 @@ internal class Ring {
         lock: Lock?,
         over: Boolean,
         done: Boolean,
-        /** Where nobody has looked yet, see [Field.unseen]. */
+        /** Where nobody has looked yet, in radians to the left of the view. */
         unseen: Double,
         /** The card stays free of it. */
         card: Wander.Card?,
@@ -265,7 +265,7 @@ internal class Ring {
         val axis = Aim.axis(eye)
         val goal = at?.let { sub(steady(lock?.face?.p?.takeIf { locked } ?: it, eye.p, dt, animate), eye.p) }
         if (at == null) steady.forget()
-        val far = goal?.let { max(.1, norm(it)) } ?: Field.FAR
+        val far = goal?.let { max(.1, norm(it)) } ?: BAND_DISTANCE
         goal?.let { for (k in 0..2) it[k] /= far }
         // Both last for one moment of the guide. The ring needs longer to say no, and to show that it has heard.
         shaken += dt
@@ -383,7 +383,7 @@ internal class Ring {
         val lit = if (refuses) .6 else if (reads) .55 else 1.0
         val close = if (held && !goes) Manner.BLUE else .0
         // One place or the other: between them the eyes would see it double.
-        val depth = if (held) 1 / far else 1 / Field.FAR
+        val depth = if (held) 1 / far else 1 / BAND_DISTANCE
         val quick = if (animate) 1 - exp(-dt / .13) else 1.0
         if (begins || fresh || !animate) {
             val from = if (begins && animate && !locked) start else to

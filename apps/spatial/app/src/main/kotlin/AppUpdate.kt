@@ -30,7 +30,7 @@ data class AppUpdate(
     }
 }
 
-internal fun updateResult(version: String, problem: UpdateProblem?): AppUpdate {
+fun updateResult(version: String, problem: UpdateProblem?): AppUpdate {
     val failure =
         when (problem) {
             null,
@@ -48,18 +48,18 @@ internal fun updateResult(version: String, problem: UpdateProblem?): AppUpdate {
 }
 
 /** The installer can return to READY without the user dismissing our sheet. */
-internal fun sheetOpen(open: Boolean, now: AppUpdate?) =
+fun sheetOpen(open: Boolean, now: AppUpdate?) =
     now != null && (open || now.stage == AppUpdate.Stage.PERMISSION)
 
 /**
  * Android returns no useful result code. Read the permission again on return. Without it the page
  * that asks for it stays: it says what to do, and the user can still leave it for later.
  */
-internal fun AppUpdate.afterSettings(granted: Boolean): AppUpdate =
+fun AppUpdate.afterSettings(granted: Boolean): AppUpdate =
     copy(stage = if (granted) AppUpdate.Stage.CHECKING else AppUpdate.Stage.PERMISSION)
 
 /** A system confirmation can disappear without a final install callback. Times are boot ms. */
-internal class InstallWait(start: Long) {
+class InstallWait(start: Long) {
     enum class Decision {
         WAIT,
         ABANDON,

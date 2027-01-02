@@ -95,8 +95,9 @@ internal class Lines(private val lights: Lights.Layer, private val recalling: Bo
                 p.targets.any { it.known } -> LINE
                 else -> 0
             }
+        val back = p.back
         for (side in sides) {
-            if (p.back != null) run(side, p.head.p, if (animate) p.back else Back.TOLD)
+            if (back != null) run(side, p.head.p, if (animate) back else Back.TOLD)
             else if (!side.rests) shine(side, if (animate) seconds - side.since else ALL)
         }
         for (i in going.indices.reversed()) {
@@ -116,8 +117,9 @@ internal class Lines(private val lights: Lights.Layer, private val recalling: Bo
     /** Collects the stations that the light joins now. False when it has no reason to be there. */
     private fun look(p: Picture): Boolean {
         found.clear()
-        if (p.back != null) {
-            if (p.back > Back.RUN) for (t in p.targets) found += t.at.p
+        val back = p.back
+        if (back != null) {
+            if (back > Back.RUN) for (t in p.targets) found += t.at.p
         } else if (p.joined) {
             for (t in p.targets) if (t.known) found += t.at.p
         } else {

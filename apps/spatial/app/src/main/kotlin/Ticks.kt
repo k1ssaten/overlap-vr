@@ -10,14 +10,14 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * How the ring of ticks looks at each moment. Nothing here knows the scene, see [Dial]. Lengths are parts
+ * How the ring of ticks looks at each moment. Nothing here knows the scene, see the dial in the app. Lengths are parts
  * of the radius, places on the ring are turns from the bottom to the right.
  *
  * It takes over from the 24 points of the [Ring]: each stands where the middle one of three ticks will be.
  * The point gets long and thin, and the other two open out from beside it. The light of the points stays, and
  * goes down from the top to the bottom, where the user begins.
  */
-internal class Ticks {
+class Ticks {
     val long = DoubleArray(COUNT)
     val wide = DoubleArray(COUNT)
     /** The radius of the blue light. */

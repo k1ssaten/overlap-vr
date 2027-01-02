@@ -16,11 +16,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-internal fun smooth(a: Double, b: Double, x: Double): Double {
-    val t = ((x - a) / (b - a)).coerceIn(.0, 1.0)
-    return t * t * (3 - 2 * t)
-}
-
 /**
  * A band of light high on the walls, where base stations hang. It goes out where the user has
  * looked, so what is left tells where to look next. No arrow can do that: without a list from the
@@ -118,7 +113,7 @@ internal class Field(private val lights: Lights) {
             for (k in left.indices) left[k] = min(1.0, left[k] + (if (out) 1.0 else dt / .8))
             return
         }
-        if (abs(pitch - Math.toRadians(HIGH)) > Math.toRadians(34.0)) return
+        if (abs(pitch - Math.toRadians(BAND_HEIGHT)) > Math.toRadians(34.0)) return
         for (k in 0 until ROUND) {
             val d = Math.toDegrees(abs(wrap(k * STEP - yaw)))
             if (d < 20) left[k] = (left[k] - dt / .7 * smooth(20.0, 9.0, d)).coerceAtLeast(.0)
@@ -128,17 +123,14 @@ internal class Field(private val lights: Lights) {
     companion object {
         const val STEP = 1.5 * PI / 180
         private const val ROUND = 240
-        /** Height of the band above the horizon, deg, and its distance, m. */
-        const val HIGH = 18.6
-        const val FAR = 2.2
         /** Light nearer to the middle of the view than this needs no path to it. */
         private const val OUT = .42
         /** A column at its largest, compared with one that has all its light and rests. */
         const val LARGEST = 1.45
 
         private fun toward(azimuth: Double, row: Double): DoubleArray {
-            val high = Math.toRadians(HIGH - row * 1.4)
-            return mul(vec(-sin(azimuth) * cos(high), sin(high), -cos(azimuth) * cos(high)), FAR)
+            val high = Math.toRadians(BAND_HEIGHT - row * 1.4)
+            return mul(vec(-sin(azimuth) * cos(high), sin(high), -cos(azimuth) * cos(high)), BAND_DISTANCE)
         }
 
         /** Point j of a column, or of one that stands [i] steps to its left. Every second row stands half a step aside. */
@@ -150,7 +142,7 @@ internal class Field(private val lights: Lights) {
         private fun fall(j: Int) = exp(-((j - Lights.ROWS / 2) / 2.3).let { it * it })
 
         /** The size of point j, m. */
-        fun radius(j: Int) = (4.4 * fall(j) + .5) * PX * FAR
+        fun radius(j: Int) = (4.4 * fall(j) + .5) * PX * BAND_DISTANCE
 
         private val PATH = toward(.0, .0).let { vec(-it[2], it[1], .0) }
     }

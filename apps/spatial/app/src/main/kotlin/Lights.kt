@@ -38,9 +38,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 
-/** One pixel of the design, seen from the eye: 22.4 of them are one degree. */
-internal const val PX = 1.0 / 1286
-
 /**
  * All points of light in the room. A point and the blue light around it are one square with one
  * picture: as two, the system would draw them in any order, and the blue could hide the white. A
@@ -487,7 +484,7 @@ internal class Lights(val flies: Boolean = false) : AutoCloseable {
             for (k in intArrayOf(0, 1, 2, 0, 2, 3)) order += n + k
         }
         val model = MeshModel(corners, order, null, null, uv)
-        val far = Field.FAR.toFloat()
+        val far = BAND_DISTANCE.toFloat()
         val mesh = MeshResource.createWithMeshModel(model, BoundingBox(Vector3.ZERO, Vector3(far, far, far)), name)
         mesh.toGlobal()
         // The room can close while the other thread is still at work. Nobody else would close this one.

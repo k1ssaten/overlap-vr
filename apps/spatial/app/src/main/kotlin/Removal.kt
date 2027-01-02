@@ -13,12 +13,6 @@ import io.github.haor.overlap.core.sub
 import io.github.haor.overlap.core.tv
 import kotlin.math.abs
 
-/** Pass this exact handle back on a tap. A station number alone can belong to a later visit. */
-class StationChoice
-internal constructor(val number: Int, internal val place: Move, internal val eye: DoubleArray) {
-    fun inStage(stage: Move) = stage * place
-}
-
 class Removal internal constructor(val number: Int, now: Double) {
     val until = now + 5.0
 

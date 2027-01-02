@@ -21,7 +21,31 @@ import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.sin
 
-internal val Target.outlined
+/** One pixel of the design, seen from the eye: 22.4 of them are one degree. */
+const val PX = 1.0 / 1286
+
+/** Height of the band above the horizon, deg, and its distance, m. */
+const val BAND_HEIGHT = 18.6
+const val BAND_DISTANCE = 2.2
+
+fun distance2(a: DoubleArray, b: DoubleArray): Double {
+    val x = a[0] - b[0]
+    val y = a[1] - b[1]
+    val z = a[2] - b[2]
+    return x * x + y * y + z * z
+}
+
+fun smooth(a: Double, b: Double, x: Double): Double {
+    val t = ((x - a) / (b - a)).coerceIn(.0, 1.0)
+    return t * t * (3 - 2 * t)
+}
+
+/** Pass this exact handle back on a tap. A station number alone can belong to a later visit. */
+class StationChoice(val number: Int, val place: Move, val eye: DoubleArray) {
+    fun inStage(stage: Move) = stage * place
+}
+
+val Target.outlined
     get() = known && shape != null && part > 0
 
 // Sightings accepts finder distances up to 9 m. Allow a third more for depth error and
@@ -31,7 +55,7 @@ private const val DISPLAY_RANGE = 12.0
 private fun Target.inRange(head: Move) = distance2(at.p, head.p) <= DISPLAY_RANGE * DISPLAY_RANGE
 
 /** An invalid destination must not turn the next mark in the list into a direction. */
-internal fun Cue.forDisplay(head: Move): Cue {
+fun Cue.forDisplay(head: Move): Cue {
     if (step != Step.HOLD && step != Step.FIND && step != Step.OTHER) return this
     val next = targets.firstOrNull() ?: return this
     if (next.inRange(head)) return this
@@ -69,7 +93,7 @@ enum class Search {
  * outline, light runs from there to the others, each gets its outline when the light is there, and
  * all light goes back into the card.
  */
-internal object Back {
+object Back {
     const val FIRST = .85
     const val RUN = 1.25
     const val OTHER = 1.95
@@ -93,7 +117,7 @@ class Picture(
     val devices: List<Move>? = null,
     val say: Boolean = true,
     val search: Search = Search.NONE,
-    /** All stations are measured: light joins them, see [Lines]. */
+    /** All stations are measured: light joins them, in the room. */
     val joined: Boolean = false,
     /** The user shall go to another place: how far the stations are away matters now. */
     val come: Boolean = false,
@@ -135,7 +159,7 @@ class Picture(
             unlisted,
         )
 
-    internal fun changeFrom(previous: Move?): Move? =
+    fun changeFrom(previous: Move?): Move? =
         if (stage == null || previous == null || stage === previous) null
         else stage * previous.back()
 
@@ -150,7 +174,7 @@ class Picture(
 }
 
 /** Both poses are already in the current Stage. A new lens can revise depth by several cm. */
-internal fun Picture.revised(target: Target, old: Move?, wasOutlined: Boolean, dt: Double): Move {
+fun Picture.revised(target: Target, old: Move?, wasOutlined: Boolean, dt: Double): Move {
     val at = target.at
     if (old == null || target.outlined && !wasOutlined) return at
     if ((stage == null || !target.outlined) && norm(sub(at.p, old.p)) > .025) return at
@@ -158,8 +182,8 @@ internal fun Picture.revised(target: Target, old: Move?, wasOutlined: Boolean, d
 }
 
 /** So much of the way to another pose. */
-internal fun Move.toward(to: Move, g: Double) =
+fun Move.toward(to: Move, g: Double) =
     Move(mm(rot(mul(turnOf(mm(to.r, back().r)), g)), r), add(mul(p, 1 - g), to.p, g))
 
 /** A better place comes with each picture, about ten times a second. It is followed in two stages of this time, s. */
-internal const val BETTER = .07
+const val BETTER = .07

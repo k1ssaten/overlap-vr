@@ -9,7 +9,7 @@ import java.io.File
 import java.io.IOException
 
 /** One offline measurement. All file operations run on the same worker as room.bin. */
-internal class WaitingRoom(
+class WaitingRoom(
     folder: File,
     private val system: String,
     private val image: ImageSize,

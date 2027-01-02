@@ -19,7 +19,7 @@ import kotlin.math.sin
  * the user and up or down. The shortest way to a high station behind the user leads over the ceiling,
  * and nobody turns like that.
  */
-internal class Lead {
+class Lead {
     /** To which side it goes for a station behind the user, so that a small sway does not change it. */
     private var side = .0
 

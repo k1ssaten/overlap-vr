@@ -65,13 +65,6 @@ internal fun quat(r: DoubleArray): Quat {
 
 fun DoubleArray.v3() = Vector3(this[0].toFloat(), this[1].toFloat(), this[2].toFloat())
 
-internal fun distance2(a: DoubleArray, b: DoubleArray): Double {
-    val x = a[0] - b[0]
-    val y = a[1] - b[1]
-    val z = a[2] - b[2]
-    return x * x + y * y + z * z
-}
-
 // Each global resource needs its own release, even if the Stage has already gone away.
 internal inline fun releaseStageResource(name: String, close: () -> Unit) {
     try {
@@ -543,10 +536,11 @@ class Scene(
      */
     private fun outline(t: Target, p: Picture): Double {
         val i = p.targets.indexOf(t)
-        if (p.back == null || i == 0) return t.outline
+        val back = p.back
+        if (back == null || i == 0) return t.outline
         if (reached.size != p.targets.size)
             reached = Lines.arrivals(p.targets.map { it.at.p }).map(Back::reached)
-        return smooth(reached[i], reached[i] + .6, p.back)
+        return smooth(reached[i], reached[i] + .6, back)
     }
 
     /**
@@ -601,8 +595,9 @@ class Scene(
         tag.show(beside && size.halfWidth > 0)
         caption.clear(k, clear)
         if (!whole) return
-        val number = Numbers.of(((p.stage ?: return).back() * t.at).p)
-        val choice = p.removable?.takeIf { distance2((p.stage * it.place).p, t.at.p) < SAME }
+        val stage = p.stage ?: return
+        val number = Numbers.of((stage.back() * t.at).p)
+        val choice = p.removable?.takeIf { distance2((stage * it.place).p, t.at.p) < SAME }
         caption.tell(
             k,
             Caption.Tag(
@@ -687,7 +682,8 @@ class Scene(
                 if (ring.stands) Ring.SQUARE * PX * far / fewRadius else .0,
             )
         val card = caption.placement.at
-        if (p.back != null && p.back > Back.HOME && card != null) home(card.p, p.back)
+        val back = p.back
+        if (back != null && back > Back.HOME && card != null) home(card.p, back)
         if (ring.drawn) {
             lights.frame(ring.face)
             ring.show(p.head.p, bound?.drawn ?: .0) { i, place, px, lit -> lights.few.aim(i, place, px, lit, true) }
@@ -764,10 +760,11 @@ class Scene(
 
     /** A step to the side: the bright point is the user, the light ends where to go. */
     private fun walk(p: Picture, put: (DoubleArray, Double, Double) -> Unit) {
-        val left = p.lean?.left(p.head) ?: return
+        val lean = p.lean ?: return
+        val left = lean.left(p.head) ?: return
         val place = caption.placement.at ?: return
         val sign = if (left) -1.0 else 1.0
-        val done = p.lean.fraction(p.head.p)
+        val done = lean.fraction(p.head.p)
         val high =
             (if (caption.placement.above) -1 else 1) * (caption.size.halfHeight + .035) * DEPTH
         fun at(v: Double) = place.at(vec(sign * v * ROW * PX * DEPTH, high, .0))

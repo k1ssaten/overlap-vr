@@ -19,7 +19,7 @@ import kotlin.math.sqrt
  * to a side that nobody has seen, beside a thing that could be a station, or somewhere else. It never
  * asks where the eyes of the user are.
  */
-internal class Wander {
+class Wander {
     /** A thing that could be a station: its direction, and how much speaks for it. */
     class Thing(val to: DoubleArray, val belief: Double)
 
@@ -158,7 +158,7 @@ internal class Wander {
                 if (unseen.isNaN()) continue
                 // The light hangs high on the wall. Straight above, both sides are as good.
                 val left = Math.toDegrees(unseen).coerceIn(-REACH + 2, REACH - 2)
-                val high = (Field.HIGH - Math.toDegrees(asin(view[1].coerceIn(-1.0, 1.0)))).coerceIn(-2.0, 6.0)
+                val high = (BAND_HEIGHT - Math.toDegrees(asin(view[1].coerceIn(-1.0, 1.0)))).coerceIn(-2.0, 6.0)
                 at(view, axes, if (abs(left) < 3) (if (hops % 2 == 0) 8.0 else -8.0) else -left, high, next)
                 if (good(view, things)) return
             }

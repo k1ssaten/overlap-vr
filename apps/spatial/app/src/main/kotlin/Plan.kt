@@ -15,13 +15,13 @@ import kotlin.math.sign
 import kotlin.math.sin
 
 /** A place in the picture of the room: x to the right, h above the floor, z away from the viewer. */
-internal class Spot(val x: Float, val h: Float, val z: Float)
+class Spot(val x: Float, val h: Float, val z: Float)
 
 /** Half the width of the distance, dp. */
 private const val WORDS = 62f
 
 /** On the screen, dp: x from the middle, y down from the horizon. */
-internal class Dot(val x: Float, val y: Float) {
+class Dot(val x: Float, val y: Float) {
     fun to(o: Dot) = hypot(x - o.x, y - o.y)
 
     /** From this point to the words around [c]. */
@@ -30,7 +30,7 @@ internal class Dot(val x: Float, val y: Float) {
 }
 
 /** The picture swings slowly to both sides by so much, rad. */
-internal const val SWAY = .1f
+const val SWAY = .1f
 
 /** The lines from a to b and from c to d cross, a common end does not count. */
 internal fun cross(a: Dot, b: Dot, c: Dot, d: Dot): Boolean {
@@ -40,27 +40,27 @@ internal fun cross(a: Dot, b: Dot, c: Dot, d: Dot): Boolean {
 
 internal fun depth(p: Spot, sway: Float) = 5.9f + p.x * sin(sway) + p.z * cos(sway)
 
-internal fun onScreen(p: Spot, h: Float = p.h, sway: Float = 0f): Dot {
+fun onScreen(p: Spot, h: Float = p.h, sway: Float = 0f): Dot {
     val k = 640 / depth(p, sway)
     return Dot((p.x * cos(sway) - p.z * sin(sway)) * k, (2.15f - h) * k)
 }
 
 /** Half the height of the picture, dp, and where its horizon is before it is lifted. */
 internal const val HALF = 260f
-internal const val HORIZON = .304f * 520
+const val HORIZON = .304f * 520
 
 /** The near edge of the floor, dp below the horizon. The points after it have almost no light. */
 internal const val GROUND = 305f
 
 /** How far a picture goes up, dp, so that there is as much room above its [top] as below its floor. */
-internal fun lifted(top: Float) = HORIZON + (top + GROUND) / 2 - HALF
+fun lifted(top: Float) = HORIZON + (top + GROUND) / 2 - HALF
 
 /** How large the light of a station is, and the ring that waits for one, dp. */
-internal const val LIGHT = 9.5f
-internal const val RING = 12f
+const val LIGHT = 9.5f
+const val RING = 12f
 
 /** What the picture shows: its middle and scale, and the words at [part] of the line, moved by [dx], [dy]. */
-internal class View(
+class View(
     val x: Double,
     val z: Double,
     val scale: Double,
@@ -80,7 +80,7 @@ internal class View(
 }
 
 /** The light between two stations that are neighbours. late: when it comes to each point, 0 to 1. */
-internal class Line(val a: Int, val b: Int, val late: FloatArray) {
+class Line(val a: Int, val b: Int, val late: FloatArray) {
     companion object {
         /** So many points are between two stations, and at most about so many on the way past more. */
         const val TWO = 30
@@ -95,7 +95,7 @@ internal class Line(val a: Int, val b: Int, val late: FloatArray) {
  * from where the stations do not hide each other. Only places in the headset frame belong here. The
  * PC layout has its own origin.
  */
-internal class Plan(
+class Plan(
     private val points: List<DoubleArray>,
     private val known: Double,
     head: DoubleArray?,

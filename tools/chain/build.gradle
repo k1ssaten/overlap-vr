@@ -20,7 +20,7 @@ tasks.register('headset', JavaExec) {
             .findAll { !it.startsWith('import android') }
         // Measure counts outlines, but the rest of Picture needs the spatial display.
         def outlined = new File(app, 'Picture.kt').readLines('UTF-8')
-            .dropWhile { !it.startsWith('internal val Target.outlined') }
+            .dropWhile { !it.startsWith('val Target.outlined') }
             .takeWhile { !it.isBlank() }
         def rejection = new File(app, 'Answer.kt').readLines('UTF-8')
             .findAll { it.startsWith('internal enum class Rejection ') }

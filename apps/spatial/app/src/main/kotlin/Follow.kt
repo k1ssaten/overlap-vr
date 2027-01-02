@@ -55,7 +55,7 @@ internal class FollowPlace(time: Double) {
  * line goes at an even pace, a moment late, and never where no picture has been: when the pictures stop, it
  * comes to rest. The last one makes it whole, so then it waits for no more of them and does not slow down.
  */
-internal class LinePace {
+class LinePace {
     private val follow = Follow(LATE)
     /** What the line would have if pictures went on coming after the last one. */
     private var over = .0

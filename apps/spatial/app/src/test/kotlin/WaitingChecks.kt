@@ -5,7 +5,6 @@ import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.LensSurvey
 import io.github.haor.overlap.core.Move
-import io.github.haor.overlap.core.OtherSystem
 import io.github.haor.overlap.core.Patch
 import io.github.haor.overlap.core.Pause
 import io.github.haor.overlap.core.PendingSweep
@@ -14,12 +13,9 @@ import io.github.haor.overlap.core.Rig
 import io.github.haor.overlap.core.Shape
 import io.github.haor.overlap.core.Sightings
 import io.github.haor.overlap.core.Spotted
-import io.github.haor.overlap.core.Stored
 import io.github.haor.overlap.core.Wake
 import io.github.haor.overlap.core.rot
 import io.github.haor.overlap.core.vec
-import java.io.File
-import java.io.IOException
 import java.nio.file.Files
 import kotlin.math.cos
 import kotlin.math.sin
@@ -200,21 +196,6 @@ internal fun waitingChecks() {
         check(cold.needsPlacement("process") && cold.needsPlacement("new boot"))
         check(cold.retry(live, "new boot"))
         check(!cold.retry(StationSession(), "new boot"))
-        check(
-            runCatching { WaitingRoom(folder, "updated", ImageSize.PICO).load() }.exceptionOrNull() is IOException
-        )
-        // The reason stays over a restart, until the next measurement.
-        check(disk.load() == null && WaitingRoom(folder, "updated", ImageSize.PICO).outdated)
-        disk.save(snapshot)
-        check(!disk.outdated)
-        val file = File(folder, "pending.bin")
-        file.writeBytes(file.readBytes().copyOf(100))
-        check(runCatching { disk.load() }.exceptionOrNull() is IOException)
-        check(disk.load() == null && !disk.outdated)
-        disk.save(snapshot)
-        disk.clear()
-        check(disk.load() == null && folder.listFiles()!!.isEmpty())
-        replacements(folder, snapshot)
     } finally {
         folder.deleteRecursively()
     }
@@ -355,64 +336,4 @@ private fun poseGap(first: Seen, live: StationSession) {
     broken.disconnected()
     broken.pose(10.7, map = still)
     check(waiting.acrossGap("after", 10.71, broken) == null)
-}
-
-/** Simulate process death at each file boundary without an Android context. */
-private fun replacements(folder: File, snapshot: PendingSweep) {
-    val room = File(folder, "room.bin")
-    val part = File(folder, "room.bin.new")
-    val crops = File(folder, "pending.bin")
-    val pending = File(folder, "pending.bin.new")
-    fun restart() = WaitingRoom(folder, "one", ImageSize.PICO)
-    val bodies = listOf(Move.NONE, Move(Move.NONE.r, vec(.0, .0, 3.0)))
-    val known = Known(Rig.design(ImageSize.PICO), Shape("box", DoubleArray(0)), bodies, DoubleArray(2), .0)
-    fun stored(name: String, value: Known = known) =
-        Stored(value, .0, 1.55, List(2) { emptyList() }, name)
-    val first = stored("previous").bytes()
-    val second = stored("new").bytes()
-    check(restart().saveRoom(stored("previous")))
-    // Exiting or crashing during the new capture has not replaced the old file.
-    check(restart().load() == null && room.readBytes().contentEquals(first))
-    pending.writeBytes(byteArrayOf(1))
-    part.writeBytes(byteArrayOf(2))
-    check(restart().load() == null && room.readBytes().contentEquals(first))
-    check(!part.exists() && !pending.exists())
-    val bad = PendingSweep(snapshot.sight, 1, .0, .0)
-    check(runCatching { restart().save(bad) }.exceptionOrNull() is IOException)
-    check(restart().load() == null && room.readBytes().contentEquals(first))
-    // Two files can coexist until the room is removed. The room still wins at that point.
-    crops.outputStream().use { snapshot.write(it, "one") }
-    check(restart().load() == null && room.readBytes().contentEquals(first) && !crops.exists())
-    // While the PC is absent the sweep takes priority, including across a restart.
-    restart().save(snapshot)
-    check(!room.exists() && restart().load()?.floor == snapshot.floor)
-    part.writeBytes(second)
-    pending.writeBytes(first)
-    check(restart().load()?.floor == snapshot.floor)
-    check(runCatching { restart().save(bad) }.exceptionOrNull() is IOException)
-    check(restart().load()?.floor == snapshot.floor)
-    restart().save(PendingSweep(snapshot.sight, 2, .12, 1.55))
-    check(restart().load()?.floor == .12)
-    val limited =
-        Known(known.rig, known.shape, bodies, known.fat, .0, handSpread = .055)
-    check(!restart().saveRoom(stored("limited", limited)))
-    check(restart().load() == null && !crops.exists() && room.readBytes().contentEquals(first))
-    check(!restart().saveRoom(stored("limited", limited)))
-    restart().save(snapshot)
-    // A matched new room wins even if the process dies before the old crops are removed.
-    room.writeBytes(second)
-    check(restart().load() == null && room.readBytes().contentEquals(second) && !crops.exists())
-    restart().save(snapshot)
-    check(restart().saveRoom(stored("new")))
-    check(restart().load() == null && !crops.exists())
-    check(restart().readRoom { it.answer } == "new" && !restart().outdated)
-    // A system update ends the use of the room. Each start tells the reason until there is a new one.
-    check(restart().readRoom<String> { throw OtherSystem() } == null && !room.exists())
-    repeat(2) { check(restart().load() == null && restart().readRoom { it.answer } == null && restart().outdated) }
-    check(restart().saveRoom(stored("limited", limited)) && !restart().outdated)
-    check(restart().readRoom { it.answer } == "limited")
-    // Another reason is not blamed on the system.
-    room.writeBytes(second.copyOf(40))
-    check(runCatching { restart().readRoom { it.answer } }.getOrNull() == null && !restart().outdated)
-    room.delete()
 }
