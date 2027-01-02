@@ -7,7 +7,7 @@ from the same update. Start at X. Check the rows below it that use its output.
 | Need | Part | A | B | C | D | E | F | G | H | I | J | K | L |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | A Keep the guide open across windows | Visit, RoomRequests, Foreground | X | | | | | | | | | | | |
-| B Keep cameras off during sleep | Safety, Wake, Exposure | + | X | | | | | | | | | | |
+| B Keep cameras off during sleep | CameraPolicy, Wake, Exposure | + | X | | | | | | | | | | |
 | C Track the headset frame | World, Pause, Leap | | + | X | | | | | | | | | |
 | D Find stations | CameraMeasure, Sightings | | + | + | X | | | | | | | | |
 | E Measure their positions | Answer, Live, Solver | | + | + | + | X | | | | | | | |
@@ -19,10 +19,23 @@ from the same update. Start at X. Check the rows below it that use its output.
 | K Tell the user what to do | Guide, GuidePage, RoomResult | + | + | + | | + | | + | | | + | X | |
 | L Draw marks at the correct positions | Join, Scene | + | | + | | + | | + | | | + | + | X |
 
-Read the headset rows in this order for one update. `Safety` checks the
+Read the headset rows in this order for one update. `CameraPolicy` checks the
 camera service and display. `World` selects the tracking frame. `Answer`
 checks the fit. `Link` publishes it. The last PC list and reply are inputs
 from an earlier update.
+
+## Headset modules
+
+| Module | Project dependencies | Responsibility |
+| --- | --- | --- |
+| `:core` | None | Solve the geometry and check the timing of camera requests. |
+| `:logic` | `:core` | Own the measurement state, camera policy and device interfaces. |
+| `:pico` | `:core`, `:logic` | Use the PICO SDK and native libraries for pictures, networks, poses and gaze. |
+| `:app` | All three | Connect the parts in `Hub`, supply Android services, handle the PC link and draw the room. |
+
+Keep Android, Compose and the PICO SDK out of `:core` and `:logic`.
+`:pico` has no dependency on `:app`. The app supplies permission checks and log callbacks.
+See [headset support](headsets.md) for the device interfaces.
 
 ## State owners
 
@@ -30,18 +43,20 @@ from an earlier update.
   calls `RoomRequests.watch`. `inFront` accepts either started room of this visit.
   `showing` requires the room that owns the guide. Ignore rooms that are closing.
   Keep the last started room until the guide or the return window can take over.
-- `Foreground` counts windows and Stage compositions for pairing, camera loading
-  and background work. Only `Visit` sets `inRoom`. Use `showing` and `seen` to
+- `Foreground` reports window and Stage starts and stops to `CameraPolicy`.
+  Only `Visit` sets `inRoom`. Use `showing` and `seen` to
   decide when to hide the window.
 - `RoomModel` begins and ends one visit to the room. `RoomVisit` has the scope of
   the visit and publishes its steps. `RoomCard` has the words and the points on
   the card. `RoomView` has the Stage, the head pose and the picture. `RoomGuide`
   measures, and `GuidePage` changes each cue into a picture and words.
   `RoomResult` shows the answer. Only `RoomView.enter` can change the Stage.
-- `Runner` keeps the camera service type on a late repeat start only if the
-  service already has that type and permission is still valid. `Safety`
-  checks permission and the service after the last display query. Then
-  `Exposure` checks the pose and the session epoch before each request.
+- On a repeat start in the background, `CameraPolicy` lets `Runner` keep the
+  camera service type only if it is active and permission is still valid.
+  Check permission and the service again after the last display query.
+  Before each picture, `Ml` calls `Exposure.submit` to check the display,
+  pose and session epoch. A screen-off event ends the session even if
+  the display comes back on during the query.
 - The pose reader sends `Pause.Comparison` with its `HeadPose`. In `World`,
   let `Pause` accept the row before you update tracking. If the pipe ends
   while the service is alive, the app automatically retries the binding
@@ -86,10 +101,10 @@ replace or discard a fit.
 In `apps/spatial`, run `./gradlew :core:checks :logic:checks :app:compileHeadsetDebugKotlin`.
 From the repository root, run `python3 tools/state.py` with JDK 17.
 Append class names to limit the list. W and R show writes and reads in the
-compiled app and logic modules. To check the owners above, run the following command.
+compiled app, logic and PICO modules. To check the owners above, run the following command.
 
 ```sh
-python3 tools/state.py --summary Hub Safety World Answer AnswerPublication AnswerState FitState SweepArchive CaptureState ReturnSearch RetainedSweep Link Ask Replies Batches HeadPoses PoseService
+python3 tools/state.py --summary Hub Safety CameraPolicy World Answer AnswerPublication AnswerState FitState SweepArchive CaptureState ReturnSearch RetainedSweep Link Ask Replies Batches HeadPoses PoseService
 ```
 
 The summary counts mutable fields and the methods that write to each field.

@@ -1,24 +1,33 @@
 # Support another kind of headset
 
-The module `apps/spatial/core` contains the rules: when to look, how to solve, what to publish. It is plain
-Kotlin without an Android or PICO library. A rule can use a value of the headset, but it must not ask which
-headset it is.
+Keep the calculations in `:core` and the application rules in `:logic`.
+Both use plain Kotlin. A rule can use a measured value but must not ask
+which headset supplies it. See [module dependencies](design.md#headset-modules).
 
-The `:logic` module depends only on `:core`. It contains the calculations for the guide and the room
-display, the update decisions and the files for pending measurements. The Android app supplies
-the device data and draws the results.
+For another headset, supply these four parts.
 
-Each question about a headset has one answer in one place. You can change one answer without a change to
-the others.
+| Part | What to supply |
+| --- | --- |
+| Vision | Implement `Vision` for the camera and both networks. Use a picture only until the next exposure or close. Reuse the frame buffers for work on the network thread. |
+| Head | Implement `PoseSource`. Send poses on the boot clock with their map samples. Report failures and the retry state. |
+| System | Supply `HeadsetSystem` for the display, screen-off events, clocks, camera permission and service errors. Reuse `AndroidSystem` where applicable. Keep the checks in `CameraPolicy` and the final check before each exposure. |
+| Room | Open and close the room, read Stage poses and draw the guide. Supply optional eye tracking through `GazeSource`. The PICO room still uses the SDK directly in `:app`. |
+
+## PICO implementation
+
+`:pico` uses the same `device` flavors as `:app`. The SDK versions for
+`headset` and `emulator` are in `apps/spatial/gradle.properties`.
+The models stay in the app. `PoseService` runs in the `:pose` process.
+`Stand` uses the tracking SDK directly to read the head pose in the Stage.
 
 | Question | Answer for PICO | Rule that uses it |
 | --- | --- | --- |
 | How long must the cameras stay closed after the display goes on? | `Device.rest` | `Wake` |
-| Which processors can run a network, and how long is the build? | `Device.forFinder`, `Device.forOutlines` | `Units`, `WallsFirst` |
+| Which processors can run a network, and how long is the build? | `Processors.forFinder`, `Processors.forOutlines` | `Units`, `WallsFirst` |
 | Which files does a processor use? | `Processor.files` | `Brain` |
 | Does a build stop all other sessions? | `Device.BUILDS_ALONE` | `Brain` |
 | How large is a camera picture? | `Device.image` | `Rig`, `Stored` |
-| How do pictures and network results come to the app? | `Ml.kt`, `Nets.kt` | `Eyes`, `HeldLook`, `Peek` |
+| How do pictures and network results come to the app? | `PicoCamera`, `Brain`, `Ml`, `Nets.kt` | `Eyes`, `HeldLook`, `Peek` |
 | How do head poses come to the app? | `HeadPoses.kt` | `PoseTrack` |
 | How does the app draw in the room? | `Scene.kt` and the files that it uses | `Picture` |
 
