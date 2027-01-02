@@ -16,7 +16,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -118,7 +118,7 @@ jobs:
 
   headset:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -127,7 +127,34 @@ jobs:
           java-version: 17
       - name: Guide, solver and app
         working-directory: apps/spatial
-        run: ./gradlew --console=plain :core:checks -x :core:orderChecks :app:compileHeadsetDebugKotlin :app:checks
+        run: >-
+          ./gradlew --console=plain :core:checks -x :core:orderChecks :app:checks
+          :app:assembleHeadsetDebug :app:assembleEmulatorDebug
+      # Build the APKs with the checked-in libraries before build.sh replaces them.
+      - name: Compile native libraries with NDK r29
+        run: |
+          ndk=29.0.14206865
+          export ANDROID_NDK="$ANDROID_HOME/ndk/$ndk"
+          if [ ! -d "$ANDROID_NDK" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk"
+          fi
+          apps/spatial/native/build.sh
+
+  feedback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Feedback service with local D1 and R2
+        run: |
+          npm install --global wrangler@4.165.0
+          python3 services/feedback/test_worker.py
 
   orders:
     runs-on: ubuntu-latest
