@@ -57,6 +57,7 @@ import kotlin.math.sin
 fun main() {
     interruptions()
     takeOff()
+    stages()
     val worker = Executors.newSingleThreadExecutor()
     try {
         visits { work -> worker.submit(work).get() }
@@ -107,6 +108,20 @@ private fun interruptions() {
     val frame = checkNotNull(cue.resumedFrame(stageHead, head))
     val mark = stageHead.back() * frame * cue.targets.single().at
     check(norm(sub(mark.p, head.back().at(stations[0]))) < 1e-9)
+}
+
+/** The world changes while one Stage takes the place of another: the picture shows the drawing that the new one fills. */
+private fun stages() {
+    val drawings = Drawings("before")
+    val first = drawings.current
+    val moved = checkNotNull(drawings.follow(first, "after"))
+    check(drawings.current === moved && moved.world == "after")
+    drawings.begin("after")
+    val second = drawings.current
+    check(second !== moved)
+    check(drawings.follow(moved, "later") == null)
+    check(drawings.current === second)
+    check(drawings.follow(second, "later") === drawings.current)
 }
 
 /** Vary both the length of the interruption and when the Stage gets focus back. */

@@ -21,6 +21,24 @@ internal class RoomDrawing(val world: String) {
     fun current(room: String, awake: Boolean) = awake && world == room
 }
 
+/** The drawing of the Stage that shows the visit. The coroutine of the Stage before it can still run for a moment. */
+internal class Drawings(world: String) {
+    @Volatile
+    var current = RoomDrawing(world)
+        private set
+
+    /** Another Stage begins. */
+    @Synchronized
+    fun begin(world: String) {
+        current = RoomDrawing(world)
+    }
+
+    /** The Stage of [old] has another world. Null: another Stage has begun, and its drawing stays. */
+    @Synchronized
+    fun follow(old: RoomDrawing, world: String): RoomDrawing? =
+        if (current !== old) null else RoomDrawing(world).also { current = it }
+}
+
 /** What one visit draws: the Stage, the head in it and the picture. A visit can go through several Stages. */
 internal class RoomView {
     /** The Stage that shows the guide now. Null: there is only the window. */
@@ -29,7 +47,9 @@ internal class RoomView {
         private set
 
     @Volatile var head: Move? = null
-    @Volatile var drawing = RoomDrawing(Hub.room)
+    private val drawings = Drawings(Hub.room)
+    val drawing
+        get() = drawings.current
 
     /** The head has no pose now. The Stage asks with each picture. */
     var lost by mutableStateOf(false)
@@ -40,7 +60,7 @@ internal class RoomView {
     fun enter(next: Stand) {
         stand = next
         head = null
-        drawing = RoomDrawing(Hub.room)
+        drawings.begin(Hub.room)
     }
 
     /** No station. The card is all that the user sees. */
@@ -81,8 +101,7 @@ internal class RoomView {
             if (!on()) return
             val world = Hub.room
             if (frame.world != world) {
-                frame = RoomDrawing(world)
-                drawing = frame
+                frame = drawings.follow(frame, world) ?: return
                 join.clear()
                 next = 0.0
                 stood = null
