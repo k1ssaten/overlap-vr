@@ -1,6 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.Glimpse
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Kept
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Move
@@ -21,7 +22,7 @@ internal fun stationLookChecks() {
     val shape = Shape("box", doubleArrayOf(-.04, -.04, .0, .04, -.04, .0, .04, .04, .0, -.04, .04, .0))
     val list = bodies.mapIndexed { i, at -> Station("s$i", 2, at, if (i == 2) 0 else 12) }
     val fit = Found("home", list, margin = 99.0, list = list, at = .0)
-    val known = Known(Rig.design(), shape, bodies, DoubleArray(3), .0, listOf(0, 1), .0001, .012)
+    val known = Known(Rig.design(ImageSize.PICO), shape, bodies, DoubleArray(3), .0, listOf(0, 1), .0001, .012)
     val k = Kept(fit, known, .0, head)
     val pose = Pose(16.0, Move.NONE.r, head, head, head)
     fun from(x: Double): Pose {

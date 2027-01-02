@@ -232,7 +232,7 @@ class Memory(context: Context) : Host.Keys {
     private fun readCamera(): SelfCal.Estimate? {
         try {
             if (cameraFile.length() <= 8192)
-                LensRecord.read(cameraFile.readBytes(), cameraSystem)?.let {
+                LensRecord.read(cameraFile.readBytes(), cameraSystem, Device.image)?.let {
                     return it
                 }
             android.util.Log.w(TAG, "camera record changed or damaged")

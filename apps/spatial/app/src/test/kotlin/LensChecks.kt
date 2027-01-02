@@ -3,6 +3,7 @@ package io.github.haor.overlap
 import io.github.haor.overlap.core.Accuracy
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.Housing
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Measured
@@ -34,7 +35,7 @@ fun main() {
         layout.take(1) + Station("s1", 2, Move(Move.NONE.r, vec(2.0 + dx, 1.7, -1.0)))
     check(!sameLayout(layout, adjusted(.006)) && first.canCheck(adjusted(.006)))
     check(!first.canCheck(adjusted(.1)) && !first.canCheck(layout.reversed()))
-    val base = Rig.design()
+    val base = Rig.design(ImageSize.PICO)
     val old = Known(base, Shape("2.old", DoubleArray(0)), layout.map { it.at }, DoubleArray(2), .0)
     // Sample payload after the two comparison magnitudes, in the native tracking basis.
     val row = ByteBuffer.allocate(64).order(ByteOrder.LITTLE_ENDIAN)
@@ -49,7 +50,7 @@ fun main() {
     val expectedRotation = rot(.0, 2 * kotlin.math.atan2(.6, .8), .0)
     check(frame.r.indices.all { abs(frame.r[it] - expectedRotation[it]) < 1e-6 })
     val initial = Survey(first, old, -.2, 1.6, List(2) { emptyList() }, frame)
-    val rig = Rig(base.n.copyOf().also { it[2] += 1.0 }, 1.0)
+    val rig = Rig(base.n.copyOf().also { it[2] += 1.0 }, 1.0, image = base.image)
     val bodies = layout.map { Move(it.at.r, it.at.p.copyOf().also { p -> p[1] += .015 }) }
     val now =
         Known(
@@ -100,7 +101,7 @@ fun main() {
     check(bodies.indices.all { final.fit.stations[it].at.p.contentEquals(bodies[it].p) })
     check(final.backdrops.size == bodies.size)
     val bytes = Stored(final.known, final.floor, final.headY, final.backdrops, "").bytes()
-    val restored = checkNotNull(Stored.read(bytes)).known
+    val restored = checkNotNull(Stored.read(bytes, ImageSize.PICO)).known
     check(restored.rig.n.contentEquals(rig.n) && restored.shape.name == now.shape.name)
     check(restored.bodies.indices.all { restored.bodies[it].p.contentEquals(bodies[it].p) })
     check(restored.handSpread == now.handSpread)

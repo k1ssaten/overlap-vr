@@ -17,6 +17,7 @@ private val lens =
             this[27] = .06
         },
         1.0,
+        image = ImageSize.PICO,
     )
 
 private val box =
@@ -193,6 +194,7 @@ private fun repeatedSurvey() {
                     it[11] += px
                 },
                 lens.sizeBias,
+                image = lens.image,
             )
         return SelfCal.Estimate(
             revised,

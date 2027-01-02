@@ -29,7 +29,7 @@ internal fun idealRoom(
 
             override fun run(left: FloatArray, right: FloatArray) = maps
         }
-    val rig = Rig(lenses, 1.0)
+    val rig = Rig(lenses, 1.0, image = ImageSize.PICO)
     val live =
         Live(
             rig,
@@ -652,7 +652,7 @@ internal fun hiddenStation() {
 }
 
 internal fun sameDirection() {
-    val sight = Sightings(Rig(DoubleArray(33), 1.0))
+    val sight = Sightings(Rig(DoubleArray(33), 1.0, image = ImageSize.PICO))
     for ((i, range) in listOf(1.5, 3.5, 1.5, 3.5).withIndex()) {
         val pose = Pose(i * .4, Move.NONE.r, Move.NONE.p, DoubleArray(3), DoubleArray(3))
         val s = Sight(i, pose, emptyList(), .9)

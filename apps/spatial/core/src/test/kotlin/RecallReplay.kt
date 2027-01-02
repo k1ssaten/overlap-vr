@@ -95,7 +95,7 @@ class RecallReplay(private val known: Known, key: DoubleArray, net: Net) {
             )
 
         fun survey(table: Table, net: Net, frames: Sequence<Frame>): Known? {
-            val rig = table.rig()
+            val rig = table.rig(ImageSize.PICO)
             val shapes = table.shapes(2)
             val live =
                 Live(

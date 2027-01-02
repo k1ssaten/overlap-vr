@@ -13,7 +13,7 @@ internal fun stereoShift() {
         n[eye + 3] = PH * STRETCH / 2
     }
     n[27] = .06
-    val rig = Rig(n, 1.0)
+    val rig = Rig(n, 1.0, image = ImageSize.PICO)
     val pose = Pose(0.0, Move.NONE.r, Move.NONE.p, DoubleArray(3), DoubleArray(3))
     val at = vec(0.0, 0.0, -2.0)
     val rgb = Random(4251).nextBytes(96 * 96 * 3)

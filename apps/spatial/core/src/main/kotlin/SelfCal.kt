@@ -92,18 +92,17 @@ object SelfCal {
     private const val CUT = 2.0
     private val poseSD = doubleArrayOf(.0005, .0005, .0005, .001, .001, .001)
     private const val BASE = .0636
-    private const val HEIGHT = PH * STRETCH
 
     // PIE rectification uses the rendered field of view, not the sensor query.
-    internal fun nominal(): DoubleArray {
+    internal fun nominal(image: ImageSize): DoubleArray {
         val n = DoubleArray(N)
         val half = 35.2 * PI / 180
         val turn = 5 * PI / 180
         for (i in listOf(0, 9)) {
-            n[i] = PW / (tan(half - turn) + tan(half + turn))
-            n[i + 1] = HEIGHT / (2 * tan(half))
-            n[i + 2] = PW * .5
-            n[i + 3] = HEIGHT * .5
+            n[i] = image.width / (tan(half - turn) + tan(half + turn))
+            n[i + 1] = image.rows / (2 * tan(half))
+            n[i + 2] = image.width * .5
+            n[i + 3] = image.rows * .5
         }
         n[21] = -BASE * .5
         n[23] = -.05
@@ -138,7 +137,7 @@ object SelfCal {
 
     // With no validating observations, the unknown centre and mounting angles retain
     // their design uncertainty. A small outline residual cannot reduce this term.
-    internal fun designSpread(metres: Double, f: Double = nominal()[0]): Double {
+    internal fun designSpread(metres: Double, f: Double): Double {
         return sqrt(
             2 * prior[21] * prior[21] +
                 prior[23] * prior[23] +
@@ -150,11 +149,12 @@ object SelfCal {
      * Run on a worker with stereo views from one tracking origin. Only selected frames are read. A
      * null result means too few reliable observations to compare the cameras.
      */
-    fun estimate(frames: List<Pair<Pose, Cutter>>, current: Rig? = null): Estimate? {
+    fun estimate(frames: List<Pair<Pose, Cutter>>, current: Rig): Estimate? {
         val picked = choose(frames.map { it.first }).map { frames[it] }
-        val reader = Backdrops(current?.reference() ?: Rig.design())
+        val design = current.reference()
+        val reader = Backdrops(design)
         val scenes = picked.map { (p, cut) -> reader.read(p, cut) }
-        return fit(scenes.map { it.pose }, tracks(scenes), current)
+        return fit(scenes.map { it.pose }, tracks(scenes), design, current)
     }
 
     private fun match(a: Scene.Points, b: Scene.Points, stereo: Boolean): IntArray {
@@ -305,6 +305,7 @@ object SelfCal {
     internal fun fit(
         poses: List<Pose>,
         tracks: List<List<Point>>,
+        design: Rig,
         current: Rig? = null,
         skew: Double = current?.skew ?: .0,
         previous: Estimate? = null,
@@ -316,7 +317,6 @@ object SelfCal {
         val test = tracks.filterIndexed { i, _ -> i % 5 == 0 }
         val train = tracks.filterIndexed { i, _ -> i % 5 != 0 }.map { Track(it) }
         val size = N + 6 * poses.size
-        val design = current?.reference() ?: Rig.design()
         val image = design.image
         val q = design.n.copyOf(size)
         q[33] = design.skew

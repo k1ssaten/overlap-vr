@@ -30,7 +30,7 @@ private fun clippedStation() {
         lens[eye + 3] = PH * STRETCH * .5
     }
     lens[27] = .08
-    val sight = Sightings(Rig(lens, 1.0))
+    val sight = Sightings(Rig(lens, 1.0, image = ImageSize.PICO))
     val pose = Pose(.0, Move.NONE.r, Move.NONE.p, DoubleArray(3), DoubleArray(3))
     val cropped = mutableListOf<Int>()
     fun seen(x: Double, radius: Double, score: Float = .95f): List<Spot> {

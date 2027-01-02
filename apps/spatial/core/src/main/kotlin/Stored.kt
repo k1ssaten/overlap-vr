@@ -100,7 +100,7 @@ class Stored(
         internal const val MAX_POINTS = 2_500_000 / (MARK + 4 * PLACE)
 
         /** Null: these are not the bytes of such a room, or not all of them. */
-        fun read(all: ByteArray, image: ImageSize = ImageSize.PICO): Stored? =
+        fun read(all: ByteArray, image: ImageSize): Stored? =
             try {
                 val size = all.size - 8
                 if (size < 8) throw IOException("too short")

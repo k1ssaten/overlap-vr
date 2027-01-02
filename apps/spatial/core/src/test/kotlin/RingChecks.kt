@@ -243,7 +243,7 @@ private fun nearbyLooks() {
 private fun nearbyGrouping() {
     val a = vec(.0, .0, -2.5)
     val b = vec(.0, .0, -3.1)
-    val sightings = Sightings(Rig.design())
+    val sightings = Sightings(Rig.design(ImageSize.PICO))
     fun frame(i: Int): List<Spot> {
         val pose = Pose(i * .25, Move.NONE.r, Move.NONE.p, DoubleArray(3), DoubleArray(3))
         return listOf(a, b).map {
@@ -279,7 +279,7 @@ private fun nearbyGrouping() {
 
     // After a turn the finder can leave two fragments of one object. Until a picture shows
     // both at once, a noisy range must not beat the nearer direction.
-    val fragments = Sightings(Rig.design())
+    val fragments = Sightings(Rig.design(ImageSize.PICO))
     val near = frame(0).first()
     val far = Spot(.9, near.o, unit(vec(.018, .0, -1.0)), 5.0, frame(1).first().sight, emptyList())
     val next = Spot(.9, near.o, near.r, 5.0, frame(2).first().sight, emptyList())
@@ -700,7 +700,7 @@ private fun finishAndReject() {
 
 private fun afterFit() {
     val guide = Guide(null)
-    val sight = Sightings(Rig.design())
+    val sight = Sightings(Rig.design(ImageSize.PICO))
     val listed = vec(-.45, .2, -2.0)
     val extra = vec(.55, .2, -2.0)
     val known = Measured(Move(Move.NONE.r, listed), Guide.PICTURES, .5, last = .0)

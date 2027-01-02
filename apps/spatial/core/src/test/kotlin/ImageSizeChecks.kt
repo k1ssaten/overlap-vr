@@ -54,7 +54,7 @@ internal fun squareCamera() {
     val sweep = PendingSweep(sight, 2, .0, 1.6)
     val bytes = ByteArrayOutputStream().also { sweep.write(it, "test") }.toByteArray()
     check(
-        runCatching { PendingSweep.read(bytes.inputStream(), "test") }.exceptionOrNull()
+        runCatching { PendingSweep.read(bytes.inputStream(), "test", ImageSize.PICO) }.exceptionOrNull()
             is IOException
     )
     val loaded = PendingSweep.read(bytes.inputStream(), "test", image)
@@ -63,6 +63,6 @@ internal fun squareCamera() {
     val shape = Shape("box", DoubleArray(24))
     val known = Known(rig, shape, listOf(Move.NONE), doubleArrayOf(.0), .0)
     val stored = Stored(known, .0, 1.6, emptyList(), "").bytes()
-    check(Stored.read(stored) == null)
+    check(Stored.read(stored, ImageSize.PICO) == null)
     check(Stored.read(stored, image)?.known?.rig?.image == image)
 }

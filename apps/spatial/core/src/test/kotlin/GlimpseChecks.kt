@@ -2,7 +2,7 @@ package io.github.haor.overlap.core
 
 /** The finder can keep reporting the same picture while the guide and solver run. */
 private class Search {
-    val sight = Sightings(Rig.design())
+    val sight = Sightings(Rig.design(ImageSize.PICO))
     private val guide = Guide(Layout(listOf(Listed("a", Move.NONE.r, Move.NONE.p))))
     private var latest = emptyList<Spot>()
 

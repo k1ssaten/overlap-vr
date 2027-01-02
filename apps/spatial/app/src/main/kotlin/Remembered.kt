@@ -58,7 +58,12 @@ internal object Remembered {
         get() = File(Hub.context.filesDir, "room.bin")
 
     private val waiting by lazy {
-        WaitingRoom(Hub.context.noBackupFilesDir, Build.FINGERPRINT + "/" + Build.DISPLAY, file)
+        WaitingRoom(
+            Hub.context.noBackupFilesDir,
+            Build.FINGERPRINT + "/" + Build.DISPLAY,
+            Device.image,
+            file,
+        )
     }
 
     private val worker =

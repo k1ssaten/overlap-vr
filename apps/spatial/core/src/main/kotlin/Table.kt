@@ -22,7 +22,7 @@ class Table(text: String) {
 
     fun names(start: String) = rows.map { it.first }.filter { it.startsWith(start) }
 
-    fun rig(image: ImageSize = ImageSize.PICO) =
+    fun rig(image: ImageSize) =
         Rig(numbers("rig"), numbers("size_bias")[0], image = image)
 
     fun layout() =

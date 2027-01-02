@@ -305,7 +305,7 @@ private fun interruptedLook(layout: Layout, bodies: List<Move>) {
         val counts = listOf(12, third, 12, fourth)
         val known =
             Known(
-                Rig.design(),
+                Rig.design(ImageSize.PICO),
                 Shape("box", DoubleArray(24)),
                 bodies,
                 DoubleArray(4),

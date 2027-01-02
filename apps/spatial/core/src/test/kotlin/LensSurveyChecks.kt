@@ -6,7 +6,7 @@ internal fun lensSurveyChecks(
     keep: SelfCal.Estimate,
     wait: SelfCal.Estimate,
 ) {
-    val base = Rig(SelfCal.nominal().copyOf(33), 1.0)
+    val base = Rig.design(ImageSize.PICO)
     val stale = EyeShift(2.5, .3, .6)
     val sight = Sightings(base, saved = stale)
     val pose = Pose(.0, Move.NONE.r, DoubleArray(3), DoubleArray(3), DoubleArray(3))
@@ -248,12 +248,12 @@ internal fun lensSurveyChecks(
             !Keep.Estimate(.056, .048).canReplace(placed),
     )
     val bytesOfRoom = Stored(known, .0, 1.5, listOf(emptyList()), "").bytes()
-    val recalled = Recall(checkNotNull(Stored.read(bytesOfRoom)).known).rig
+    val recalled = Recall(checkNotNull(Stored.read(bytesOfRoom, ImageSize.PICO)).known).rig
     check(
         "a measured exposure interval survives eye adjustment, storage and recall",
         kotlin.math.abs(
             recalled.late(812.0, 800.5, 1) - recalled.late(812.0, 800.5, 0) - fit.skew
-        ) < 1e-10 && Rig.design().skew == .0,
+        ) < 1e-10 && Rig.design(ImageSize.PICO).skew == .0,
     )
     val bytes = LensRecord.bytes(fit, "test")
     // An intact profile from the short-survey format must not seed a new device fit.
@@ -264,8 +264,8 @@ internal fun lensSurveyChecks(
         legacy.size - 8,
         java.util.zip.CRC32().apply { update(legacy, 0, legacy.size - 8) }.value,
     )
-    check("short survey profiles expire", LensRecord.read(legacy, "test") == null)
-    val loaded = checkNotNull(LensRecord.read(bytes, "test"))
+    check("short survey profiles expire", LensRecord.read(legacy, "test", ImageSize.PICO) == null)
+    val loaded = checkNotNull(LensRecord.read(bytes, "test", ImageSize.PICO))
     val resumed = Sightings(base, saved = stale, calibration = loaded)
     check(
         "a stored measurement has its own camera and no stale shift",
@@ -313,16 +313,17 @@ internal fun lensSurveyChecks(
     )
     check(
         "a different system, a short write and damage all discard the profile",
-        LensRecord.read(bytes, "next") == null &&
-            LensRecord.read(bytes.copyOf(17), "test") == null &&
+        LensRecord.read(bytes, "next", ImageSize.PICO) == null &&
+            LensRecord.read(bytes.copyOf(17), "test", ImageSize.PICO) == null &&
             LensRecord.read(
                 bytes.copyOf().also { it[47] = (it[47].toInt() xor 8).toByte() },
                 "test",
+                ImageSize.PICO,
             ) == null,
     )
     check(
         "a verified repeat can add information but an uncertain model cannot be stored",
         runCatching { LensRecord.bytes(wait, "test") }.isFailure &&
-            LensRecord.read(LensRecord.bytes(keep, "test"), "test") != null,
+            LensRecord.read(LensRecord.bytes(keep, "test"), "test", ImageSize.PICO) != null,
     )
 }

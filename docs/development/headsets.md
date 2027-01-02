@@ -46,11 +46,12 @@ For `tools/release`, set `OVERLAP_COMPILED` to `FOLDER` or pass `--compiled FOLD
 In `FOLDER/compiled.json`, map each compiled file name to
 `{"from":"<source SHA-256>","sha256":"<compiled SHA-256>"}`. Use lowercase hexadecimal digests.
 
-## Defaults of PICO in the core
+## Picture size and lenses
 
-`ImageSize.PICO` is the default size of a picture, and `SelfCal.nominal()` is the first lens of PICO. The core
-uses them when nobody gives a `Rig` of its own. A port must give its own `Rig` with its own `ImageSize`. Saved data
-for another size of the picture is refused.
+Pass the camera image size to the rig and to each reader of saved data. The PICO app uses
+`Device.image` and `Rig.design(Device.image)`. For another headset, supply a `Rig` with the
+measured lenses and image size. The readers reject data for a different size. Room and sweep
+files without a size field use the original PICO dimensions.
 
 ## Add a value
 

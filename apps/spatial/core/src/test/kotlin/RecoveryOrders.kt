@@ -29,7 +29,7 @@ private fun recoveryOrders(sd: Double) {
     val bodies = listOf(facing(vec(-1.5, 2.3, -1.7), head), facing(vec(1.6, 2.1, 1.6), head))
     val known =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("2.box", DoubleArray(3)),
             bodies,
             DoubleArray(2),
@@ -37,7 +37,7 @@ private fun recoveryOrders(sd: Double) {
             handSpread = sd,
         )
     val file = Stored(known, .0, 1.6, List(2) { emptyList() }, "old").bytes()
-    val survey = checkNotNull(Stored.read(file)).known
+    val survey = checkNotNull(Stored.read(file, ImageSize.PICO)).known
     val search = Recall(survey)
     val pair =
         Recall.Result(

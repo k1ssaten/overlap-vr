@@ -1,6 +1,7 @@
 package io.github.haor.overlap
 
 import io.github.haor.overlap.core.Find
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.LensSurvey
 import io.github.haor.overlap.core.Move
@@ -53,7 +54,7 @@ private fun listCorrections(recent: Seen, session: StationSession) {
  * format.
  */
 internal fun waitingChecks() {
-    val sight = Sightings(Rig.design())
+    val sight = Sightings(Rig.design(ImageSize.PICO))
     fun detection(x: Float): Find {
         val points = FloatArray(22)
         for (i in 0..10) {
@@ -189,9 +190,9 @@ internal fun waitingChecks() {
 
     val folder = Files.createTempDirectory("offline-room").toFile()
     try {
-        val disk = WaitingRoom(folder, "one")
+        val disk = WaitingRoom(folder, "one", ImageSize.PICO)
         disk.save(snapshot)
-        val restart = checkNotNull(WaitingRoom(folder, "one").load())
+        val restart = checkNotNull(WaitingRoom(folder, "one", ImageSize.PICO).load())
         check(restart.count == 2 && restart.headY == 1.55 && restart.floor == .05)
         check(restart.sight.groups == 2 && restart.sight.nextId == 28)
         // Never compare timestamps from different boots or use the old world as the current one.
@@ -200,10 +201,10 @@ internal fun waitingChecks() {
         check(cold.retry(live, "new boot"))
         check(!cold.retry(StationSession(), "new boot"))
         check(
-            runCatching { WaitingRoom(folder, "updated").load() }.exceptionOrNull() is IOException
+            runCatching { WaitingRoom(folder, "updated", ImageSize.PICO).load() }.exceptionOrNull() is IOException
         )
         // The reason stays over a restart, until the next measurement.
-        check(disk.load() == null && WaitingRoom(folder, "updated").outdated)
+        check(disk.load() == null && WaitingRoom(folder, "updated", ImageSize.PICO).outdated)
         disk.save(snapshot)
         check(!disk.outdated)
         val file = File(folder, "pending.bin")
@@ -362,9 +363,9 @@ private fun replacements(folder: File, snapshot: PendingSweep) {
     val part = File(folder, "room.bin.new")
     val crops = File(folder, "pending.bin")
     val pending = File(folder, "pending.bin.new")
-    fun restart() = WaitingRoom(folder, "one")
+    fun restart() = WaitingRoom(folder, "one", ImageSize.PICO)
     val bodies = listOf(Move.NONE, Move(Move.NONE.r, vec(.0, .0, 3.0)))
-    val known = Known(Rig.design(), Shape("box", DoubleArray(0)), bodies, DoubleArray(2), .0)
+    val known = Known(Rig.design(ImageSize.PICO), Shape("box", DoubleArray(0)), bodies, DoubleArray(2), .0)
     fun stored(name: String, value: Known = known) =
         Stored(value, .0, 1.55, List(2) { emptyList() }, name)
     val first = stored("previous").bytes()

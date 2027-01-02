@@ -6,6 +6,7 @@ import io.github.haor.overlap.core.Aim
 import io.github.haor.overlap.core.Cue
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.Hint
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Live
 import io.github.haor.overlap.core.Rig
 import io.github.haor.overlap.core.Measured
@@ -1126,7 +1127,7 @@ private fun steadyPage() {
             emptyList(),
             places.mapIndexed { k, at -> Measured(at, counts[k], .4) },
             steady,
-            known = Known(Rig.design(), shape, places, DoubleArray(4), .0, counts.indices.filter { counts[it] > 0 }, handSpread = .01),
+            known = Known(Rig.design(ImageSize.PICO), shape, places, DoubleArray(4), .0, counts.indices.filter { counts[it] > 0 }, handSpread = .01),
             surveyed = true,
         )
     val lost = Progress(Live.Phase.UNSURE, emptyList(), emptyList(), false, surveyed = true)

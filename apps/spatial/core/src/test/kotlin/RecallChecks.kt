@@ -14,7 +14,7 @@ internal fun recallChecks() {
         lens[i + 3] = PH * STRETCH * .5
     }
     lens[27] = .065
-    val rig = Rig(lens, 1.0)
+    val rig = Rig(lens, 1.0, image = ImageSize.PICO)
     val shape =
         Shape("2.box", doubleArrayOf(-.04, -.04, .0, .04, -.04, .0, .04, .04, .0, -.04, .04, .0))
     val head = vec(.0, 1.6, .0)
@@ -246,7 +246,7 @@ private fun idleLooks(known: Known, parked: Move, see: (Recall, Double) -> Unit)
             DoubleArray(3),
             DoubleArray(3),
         )
-    val wall = Backdrop(pose(.0), emptyList(), ByteArray(0))
+    val wall = Backdrop(pose(.0), emptyList(), ByteArray(0), ImageSize.PICO)
 
     class Visit(val byMap: Boolean = false) {
         val search = Recall(known, backdrops = listOf(listOf(wall), emptyList()))

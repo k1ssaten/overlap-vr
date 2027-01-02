@@ -31,7 +31,7 @@ internal fun smallThing() {
     val near = place(box, 3.3, .02)
     val distant = place(mul(box, 3.3), 1.0, .02)
     fun preview(p: Place): List<Spotted> {
-        val sight = Sightings(Rig.design())
+        val sight = Sightings(Rig.design(ImageSize.PICO))
         p.spots.forEach { sight.take(listOf(it), lens = false) }
         val last = p.spots.last()
         return sight.preview(listOf(last), last.sight.pose.t)
@@ -42,7 +42,7 @@ internal fun smallThing() {
     )
     check("a station of the same apparent size keeps its dots", preview(distant).size == 1)
     // From another viewpoint the finder puts the same object on a new ray.
-    val guide = Sightings(Rig.design())
+    val guide = Sightings(Rig.design(ImageSize.PICO))
     place(box, 3.3, .14).spots.forEach { guide.take(listOf(it), lens = false) }
     val moved = place(box, 3.3, .55).spots.last()
     check(
@@ -187,7 +187,7 @@ private fun blurredReturn() {
  */
 internal fun onePlaceEach() {
     fun marks(stations: List<DoubleArray>, eyes: List<DoubleArray>, range: List<Double>): Int {
-        val sight = Sightings(Rig(DoubleArray(33) { 1.0 }, 1.0))
+        val sight = Sightings(Rig(DoubleArray(33) { 1.0 }, 1.0, image = ImageSize.PICO))
         var n = 0
         for ((i, eye) in eyes.withIndex()) for (at in stations) repeat(6) {
             val o = add(eye, vec(.02 * it, 0.0, 0.0))
@@ -383,7 +383,7 @@ internal fun wrongSize() {
 
 /** A user following FIND keeps turning until asked to hold still. */
 internal fun turning() {
-    val rig = Rig(DoubleArray(33), 1.0)
+    val rig = Rig(DoubleArray(33), 1.0, image = ImageSize.PICO)
     val net =
         object : Net {
             override fun run(left: FloatArray, right: FloatArray): Array<FloatArray> =

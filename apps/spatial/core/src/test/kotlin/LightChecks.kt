@@ -230,6 +230,7 @@ private val rig =
             this[32] = .014
         },
         1.0,
+        image = ImageSize.PICO,
     )
 
 private val station = vec(.0, 2.1, -2.33)
@@ -390,7 +391,7 @@ private fun directGray() {
 
 // Repeated furniture can support two well separated turns about the same station.
 private fun rivalTurns() {
-    val finder = Backdrops(Rig(DoubleArray(33).apply { this[27] = .065 }, 1.0))
+    val finder = Backdrops(Rig(DoubleArray(33).apply { this[27] = .065 }, 1.0, image = ImageSize.PICO))
     val random = Random(31)
     val at = vec(.0, 1.5, .0)
     val station = vec(.0, 2.0, -2.0)
@@ -438,6 +439,7 @@ private fun changedRoom(seed: Int) {
                 this[30] += .003 * random.nextGaussian()
             },
             1.0,
+            image = rig.image,
         )
     val finder = Backdrops(rig)
     val old = LitRoom(seed, Light.NIGHT)

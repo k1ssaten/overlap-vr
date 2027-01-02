@@ -13,7 +13,7 @@ internal class ImageMotion(
     val y: Double,
     val dx: Double,
     val dy: Double,
-    val width: Int = PW,
+    val width: Int,
 )
 
 /**

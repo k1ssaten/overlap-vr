@@ -290,7 +290,7 @@ internal fun heldLookEnds() {
 
     val known =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("2.box", DoubleArray(3)),
             listOf(Move(Move.NONE.r, vec(.0, .6, -2.0))),
             DoubleArray(1),
@@ -345,7 +345,7 @@ internal fun afterReturn() {
     val bodies = listOf(vec(-1.5, .7, -1.7), vec(1.6, .5, 1.6)).map { facing(it, head) }
     val known =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("2.box", DoubleArray(3)),
             bodies,
             DoubleArray(2),
@@ -399,7 +399,7 @@ internal fun afterRoomReturn() {
     val bodies = listOf(vec(.0, .0, -2.0), vec(.6, .5, -2.5)).map { facing(it, head) }
     val shape =
         Shape("2.box", doubleArrayOf(-.04, -.04, .0, .04, -.04, .0, .04, .04, .0, -.04, .04, .0))
-    val survey = Known(Rig.design(), shape, bodies, DoubleArray(2), .0, handSpread = .018)
+    val survey = Known(Rig.design(ImageSize.PICO), shape, bodies, DoubleArray(2), .0, handSpread = .018)
     val turns = listOf(120, 90, 150, 240, 150, 90)
     fun openings(
         detail: Boolean,
@@ -411,7 +411,7 @@ internal fun afterRoomReturn() {
         h.step(3000)
         val start = h.now
         val pose = still(start, yaw = turns.first() * PI / 180)
-        val view = Backdrop(pose, emptyList(), ByteArray(0))
+        val view = Backdrop(pose, emptyList(), ByteArray(0), ImageSize.PICO)
         val search = Recall(survey, backdrops = bodies.map { listOf(view) })
         val look = Places.Look(pose, Move.NONE, .001, .003, head).apply { needsMap = detail }
         check(search.confirm(listOf(look), Places.Probe()) == null)

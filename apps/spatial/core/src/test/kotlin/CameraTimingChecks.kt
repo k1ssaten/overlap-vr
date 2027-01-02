@@ -90,7 +90,7 @@ internal fun cameraTimingChecks() {
     }
     n[27] = .06
     n[31] = .006
-    val model = Rig(n, 1.0)
+    val model = Rig(n, 1.0, image = ImageSize.PICO)
     val actual = EyeShift(6.0, -2.0, .1, scale = .01).applyTo(model)
     actual.n[31] = .009
     val station = Move(Move.NONE.r, vec(0.0, 0.0, -2.0))

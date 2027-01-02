@@ -65,7 +65,7 @@ private fun stations() =
 
 private fun known(seen: List<Int> = listOf(0, 1)) =
     Known(
-        Rig(DoubleArray(33), 1.0),
+        Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
         Shape("", DoubleArray(3)),
         stations(),
         DoubleArray(2),
@@ -1187,7 +1187,7 @@ private fun glances() {
         n[i + 3] = PH * STRETCH * .5
     }
     n[27] = .064
-    val rig = Rig(n, 1.0, skew = .002)
+    val rig = Rig(n, 1.0, skew = .002, image = ImageSize.PICO)
     val corners =
         (0..7).flatMap {
             listOf(
@@ -1377,7 +1377,7 @@ private fun wallAfterRecall(survey: Known) {
     check(updated[0].size == 2 && updated[0].first() === wall && saved[0].size == 1)
     check(live.keep.canLearn(101.0).isEmpty())
     check(reference.extended(live.keep) == null)
-    val stored = checkNotNull(Stored.read(Stored(pair, .0, .0, updated, "").bytes()))
+    val stored = checkNotNull(Stored.read(Stored(pair, .0, .0, updated, "").bytes(), ImageSize.PICO))
     val next = Recall(stored.known, backdrops = stored.backdrops)
     val seen = Judge.Seen(.2, actual * body, stored.known.shape)
     val placedAgain =
@@ -1452,7 +1452,7 @@ private fun wildHead() {
 private fun afterSleep() {
     val survey =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("box", DoubleArray(3)),
             stations(),
             DoubleArray(2),

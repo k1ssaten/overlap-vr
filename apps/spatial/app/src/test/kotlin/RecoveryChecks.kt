@@ -8,6 +8,7 @@ import io.github.haor.overlap.core.Gaze
 import io.github.haor.overlap.core.Glimpse
 import io.github.haor.overlap.core.Guide
 import io.github.haor.overlap.core.Hint
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Kept
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.Live
@@ -152,7 +153,7 @@ fun main() {
     fun order(margin: Double) = Found("room", all, listOf(all.reversed()), margin, all, at = .0)
     check(order(5.0).uncertain && !order(40.0).uncertain && !fit(all).uncertain)
     val previous = fit(all)
-    val pictures = Seen("room", Sightings(Rig.design()), tried = all)
+    val pictures = Seen("room", Sightings(Rig.design(ImageSize.PICO)), tried = all)
     check(previous.canUndo(pictures, all))
     check(!previous.canUndo(pictures, leaning)) { "Undo would publish the fit from before levelling" }
     check(!previous.canUndo(pictures, all.reversed()))
@@ -169,7 +170,7 @@ fun main() {
     check(previous.unmoved(two, head) == .0)
     val known =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("2.box", DoubleArray(0)),
             all.map { it.at },
             DoubleArray(3),
@@ -203,7 +204,7 @@ private fun pushedMount() {
         val stations = bodies.mapIndexed { i, at -> Station("m$i", 2, at, 12) }
         val fit = Found("room", stations, list = stations, at = .0)
         val shape = Shape("2.box", DoubleArray(0))
-        val known = Known(Rig.design(), shape, bodies, DoubleArray(n) { it * .001 }, .0)
+        val known = Known(Rig.design(ImageSize.PICO), shape, bodies, DoubleArray(n) { it * .001 }, .0)
         val views = List(n) { ArrayList<Backdrop>() }
         val room = Survey(fit, known, .0, head[1], views)
         val kept = Kept(fit, known, .0, head)

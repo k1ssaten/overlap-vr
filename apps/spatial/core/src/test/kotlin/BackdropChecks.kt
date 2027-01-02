@@ -280,7 +280,7 @@ internal fun surroundings() {
         lens[i + 3] = PH * STRETCH * .5
     }
     lens[27] = .064
-    val rig = Rig(lens, 1.0)
+    val rig = Rig(lens, 1.0, image = ImageSize.PICO)
     val finder = Backdrops(rig)
     val shape = Shape("2.box", doubleArrayOf(-.04, -.04, .0, .04, -.04, .0, .04, .04, .0, -.04, .04, .0))
     val middle = vec(.0, 1.5, .0)
@@ -375,14 +375,14 @@ internal fun surroundings() {
     // The memory goes through a file, as after a new start of the app.
     val whole = Shape(shape.name, DoubleArray(6000) { .001 * it })
     val bytes = Stored(Known(rig, whole, stations, DoubleArray(2), .0), 1.5, 1.6, memory.around(stations), "é {}").bytes()
-    val back = checkNotNull(Stored.read(bytes))
+    val back = checkNotNull(Stored.read(bytes, ImageSize.PICO))
     check("a stored room is the same one", back.answer == "é {}" && back.bytes().contentEquals(bytes))
-    check("half a file is no room", Stored.read(bytes.copyOf(bytes.size / 2)) == null)
+    check("half a file is no room", Stored.read(bytes.copyOf(bytes.size / 2), ImageSize.PICO) == null)
     for (i in listOf(3, 40, bytes.size / 2, bytes.size - 1)) {
         val bad = bytes.copyOf().also { it[i] = (it[i] + 1).toByte() }
-        check("a damaged file is no room", Stored.read(bad) == null)
+        check("a damaged file is no room", Stored.read(bad, ImageSize.PICO) == null)
     }
-    check("an empty file is no room", Stored.read(ByteArray(0)) == null)
+    check("an empty file is no room", Stored.read(ByteArray(0), ImageSize.PICO) == null)
     fun search() = Recall(back.known, back.floor, back.backdrops)
     run {
         // The sweep saw four mounts. The PC lists three, including a copy of the
@@ -409,7 +409,7 @@ internal fun surroundings() {
         check(unlisted.size == 1)
         check(sweep.unlisted(listed, listOf(extra), listOf(Leap.Jump(null, 1.0))).isEmpty())
         val stored = Stored(partial, .0, 1.5, views, "{}", unlisted).bytes()
-        val read = checkNotNull(Stored.read(stored))
+        val read = checkNotNull(Stored.read(stored, ImageSize.PICO))
         check(read.bytes().contentEquals(stored) && read.rivals.size == 1 && back.rivals.isEmpty())
         for (rivals in listOf(missing, read.rivals)) {
             val checked = Recall(read.known, backdrops = read.backdrops, rivals = rivals).resume()
@@ -560,7 +560,7 @@ internal fun surroundings() {
     check(reports.single().contains("offered=8 kept=2") && "moved=6" in reports.single())
     check(held.extended(25.0) == null)
     val learned = Stored(back.known, .0, 1.5, checkNotNull(held.extended(.0)), "{}")
-    val saved = checkNotNull(Stored.read(learned.bytes()))
+    val saved = checkNotNull(Stored.read(learned.bytes(), ImageSize.PICO))
     for (i in times.indices) {
         val restart = Recall(saved.known, backdrops = saved.backdrops)
         val scene = bearing(i, 40.0, .02)
@@ -654,7 +654,7 @@ internal fun surroundings() {
         extended = more
     }
     val encoded = Stored(back.known, back.floor, 1.5, extended, "{}").bytes()
-    val restored = checkNotNull(Stored.read(encoded))
+    val restored = checkNotNull(Stored.read(encoded, ImageSize.PICO))
     check(
         "saved walls remain separate from station evidence",
         restored.backdrops.sumOf { it.size - it.directCount } == 2,
@@ -764,6 +764,7 @@ internal object PlaceChecks {
                 this[27] = .064
             },
             1.0,
+            image = ImageSize.PICO,
         )
     private val stations =
         listOf(vec(-2.1, 2.2, 1.9), vec(2.1, 2.1, 1.8)).map { facing(it, vec(.0, 1.5, .0)) }
@@ -1043,7 +1044,7 @@ internal object PlaceChecks {
     private fun limitedViews() {
         val head = vec(.0, 1.5, .0)
         val pose = Pose(1.0, Move.NONE.r, head, DoubleArray(3), DoubleArray(3))
-        val views = stations.map { listOf(Backdrop(pose, emptyList(), ByteArray(0))) }
+        val views = stations.map { listOf(Backdrop(pose, emptyList(), ByteArray(0), ImageSize.PICO)) }
         val survey =
             Known(
                 rig,
@@ -1209,7 +1210,7 @@ internal object PlaceChecks {
         val head = vec(.0, 1.5, .0)
         val jump = Move(rot(.0, 1.1, .0), vec(1.4, -.5, .9))
         val old = Pose(.0, Move.NONE.r, head, DoubleArray(3), DoubleArray(3))
-        val views = stations.map { listOf(Backdrop(old, emptyList(), ByteArray(0))) }
+        val views = stations.map { listOf(Backdrop(old, emptyList(), ByteArray(0), ImageSize.PICO)) }
         // The glass that could explain a look stands in front of the user, 50 degrees to each side.
         fun look(t: Double, degrees: Double, off: Double = .0, x: Double = .0): Places.Look {
             val at = add(jump.at(head), vec(x, .0, .0))
@@ -1389,6 +1390,7 @@ internal object PlaceChecks {
                 Pose(t, rot(-1.0, t, .0), vec(.0, 1.4, .0), DoubleArray(3), DoubleArray(3)),
                 List(700) { DoubleArray(6) },
                 ByteArray(700 * MARK),
+                ImageSize.PICO,
             )
         val memory = BackdropMemory()
         memory.add(view(.0))
@@ -1415,6 +1417,7 @@ internal object PlaceChecks {
                 Pose(.0, Move.NONE.r, vec(x, 1.5, .0), DoubleArray(3), DoubleArray(3)),
                 List(WallViews.WALL_POINTS) { DoubleArray(6) },
                 ByteArray(WallViews.WALL_POINTS * MARK),
+                ImageSize.PICO,
             )
         val mount = along(.0)
         val crowded = along(.1)
@@ -1434,7 +1437,7 @@ internal object PlaceChecks {
         val many = Stored(known, .0, 1.5, List(2) { List(16) { view(it.toDouble()) } }, "{}")
         val filled = many.bytes()
         check("bound even a rich old room", filled.size < 3_000_000)
-        val saved = checkNotNull(Stored.read(filled))
+        val saved = checkNotNull(Stored.read(filled, ImageSize.PICO))
         check(
             "read back the same budget that Keep can fill",
             saved.backdrops.flatten().sumOf { it.size } in

@@ -24,7 +24,7 @@ import io.github.haor.overlap.core.WallsFirst
 class Kit(context: Context) {
     private val table =
         Table(context.assets.open("ml/station-shapes.txt").use { it.readBytes().decodeToString() })
-    val rig = Rig.design()
+    val rig = Rig.design(Device.image)
     private val key = table.numbers("key")
 
     /** 1 or 2 is the generation of the stations; 0: all shapes. */

@@ -43,7 +43,7 @@ object LensRecord {
     fun read(
         bytes: ByteArray,
         system: String,
-        image: ImageSize = ImageSize.PICO,
+        image: ImageSize,
     ): SelfCal.Estimate? {
         if (bytes.size < 8) return null
         val checksum = CRC32().apply { update(bytes, 0, bytes.size - 8) }.value

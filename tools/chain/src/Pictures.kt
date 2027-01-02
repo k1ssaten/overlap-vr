@@ -18,6 +18,7 @@ private val rig =
             }
         },
         1.0,
+        image = ImageSize.PICO,
     )
 
 // An ideal finder and outline network, as in the core's idealRoom. No station IDs here.

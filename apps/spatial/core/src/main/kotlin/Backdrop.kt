@@ -35,7 +35,7 @@ class Backdrop internal constructor(
      */
     internal val places: List<DoubleArray>,
     internal val marks: ByteArray,
-    internal val image: ImageSize = ImageSize.PICO,
+    internal val image: ImageSize,
 ) {
     val size
         get() = places.size
@@ -834,8 +834,8 @@ class Backdrops(private val rig: Rig) {
             rgb: ByteArray,
             out: ByteArray,
             at: Int,
-            rows: Int = PH,
-            width: Int = PW,
+            rows: Int,
+            width: Int,
         ) {
             var dst = at
             pixels(rgb, width, rows) { out[dst++] = ((it + 512) shr 10).toByte() }

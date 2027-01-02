@@ -1,5 +1,6 @@
 package io.github.haor.overlap
 
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.OtherSystem
 import io.github.haor.overlap.core.PendingSweep
 import io.github.haor.overlap.core.Stored
@@ -11,6 +12,7 @@ import java.io.IOException
 internal class WaitingRoom(
     folder: File,
     private val system: String,
+    private val image: ImageSize,
     private val room: File = File(folder, "room.bin"),
 ) {
     private val nextRoom = File(room.path + ".new")
@@ -35,7 +37,7 @@ internal class WaitingRoom(
         var other = false
         val result =
             try {
-                Stored.read(room.readBytes())?.let(read)
+                Stored.read(room.readBytes(), image)?.let(read)
             } catch (e: OtherSystem) {
                 other = true
                 null
@@ -65,7 +67,7 @@ internal class WaitingRoom(
     /** A limited fit can be used now without displacing an exact room on the next start. */
     fun saveRoom(next: Stored): Boolean {
         val old = if (room.exists()) room else previous
-        if (!next.known.exact && old.exists() && Stored.read(old.readBytes())?.known?.exact == true) {
+        if (!next.known.exact && old.exists() && Stored.read(old.readBytes(), image)?.known?.exact == true) {
             if (old == previous && !previous.renameTo(room))
                 throw IOException("cannot restore the previous room")
             clear()
@@ -90,7 +92,7 @@ internal class WaitingRoom(
         remove(part)
         if (!file.exists()) return null
         return try {
-            file.inputStream().use { PendingSweep.read(it, system) }
+            file.inputStream().use { PendingSweep.read(it, system, image) }
         } catch (e: IOException) {
             remove(file)
             if (e is OtherSystem) outdate()

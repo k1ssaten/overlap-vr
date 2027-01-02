@@ -130,7 +130,7 @@ class PendingSweep(
         fun read(
             input: InputStream,
             system: String,
-            image: ImageSize = ImageSize.PICO,
+            image: ImageSize,
         ): PendingSweep =
             DataInputStream(GZIPInputStream(input.buffered(), 65536).buffered()).use { d ->
                 val form = d.readInt()

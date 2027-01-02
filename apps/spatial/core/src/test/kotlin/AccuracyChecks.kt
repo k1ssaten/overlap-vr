@@ -33,7 +33,7 @@ internal fun accuracyChecks() {
     val bodies = listOf(-2.0, 2.0).map { Move(Move.NONE.r, vec(it, .6, -1.0)) }
     fun room(accuracy: Accuracy?) =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("box", DoubleArray(3)),
             bodies,
             DoubleArray(2),
@@ -43,7 +43,7 @@ internal fun accuracyChecks() {
         )
     val initial = Accuracy(.005, .007)
     val saved = Stored(room(initial), .0, 1.5, List(2) { emptyList() }, "").bytes()
-    val known = checkNotNull(Stored.read(saved)).known
+    val known = checkNotNull(Stored.read(saved, ImageSize.PICO)).known
     val keep = Keep(known, .0, head)
     val legacy = Keep(room(null), .0, head)
     check(legacy.accuracy(.0, head) == null)

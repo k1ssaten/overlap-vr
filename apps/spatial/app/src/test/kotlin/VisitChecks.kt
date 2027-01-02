@@ -7,6 +7,7 @@ import io.github.haor.overlap.core.Cutter
 import io.github.haor.overlap.core.Gaze
 import io.github.haor.overlap.core.Glimpse
 import io.github.haor.overlap.core.Guide
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Kept
 import io.github.haor.overlap.core.Known
 import io.github.haor.overlap.core.LensSurvey
@@ -71,7 +72,7 @@ fun main() {
 }
 
 private fun interruptions() {
-    val sight = Sightings(Rig.design())
+    val sight = Sightings(Rig.design(ImageSize.PICO))
     val left = Unfinished("room", sight, 5.0)
     for (action in listOf(WindowAction.AGAIN, WindowAction.START)) {
         Numbers.clear()
@@ -85,7 +86,7 @@ private fun interruptions() {
         check(rooms.enter(0, id) && rooms.transfer(false) && rooms.enter(1, id))
         check(Numbers.of(stations[1]) == 1 && Numbers.of(stations[0]) == 2)
         // The same request can restart its cameras in the room or in the window.
-        val next = Sightings(Rig.design())
+        val next = Sightings(Rig.design(ImageSize.PICO))
         check(start.take(Unfinished("room", next, 10.0), "room", 11.0) === next)
         check(Numbers.of(stations[0]) == 2)
     }
@@ -175,13 +176,14 @@ private val third = vec(.6, 2.0, 2.0)
 /** The cameras of this headset differ from the design by as much as those of real ones. */
 private val truth =
     Rig(
-        Rig.design().n.copyOf().also {
+        Rig.design(ImageSize.PICO).n.copyOf().also {
             for (i in listOf(0, 1)) it[i] *= 1.006
             for (i in listOf(9, 10)) it[i] *= 1.016
             it[11] += 3.0
             it[19] += .004
         },
         1.0,
+        image = ImageSize.PICO,
     )
 
 private fun paint(x: Double, y: Double, wall: Int): Double {
@@ -279,7 +281,7 @@ private lateinit var stored: SelfCal.Estimate
 /** A headset with a stored lens: its answer comes at once, and the fit follows. */
 private fun visits(work: (() -> Unit) -> Unit) {
     // A first visit gives the lens that later ones begin with.
-    val first = LensSurvey(Sightings(Rig.design()))
+    val first = LensSurvey(Sightings(Rig.design(ImageSize.PICO)))
     first.watch(7, .0, work = work)
     full(first.surroundings, "before any fit")
     val from = System.nanoTime()
@@ -290,7 +292,7 @@ private fun visits(work: (() -> Unit) -> Unit) {
     )
     check(abs(stored.rig.n[9] / stored.rig.n[0] - truth.n[9] / truth.n[0]) < .002)
 
-    val sight = Sightings(Rig.design(), calibration = stored)
+    val sight = Sightings(Rig.design(ImageSize.PICO), calibration = stored)
     val views = LensSurvey(sight)
     views.watch(7, 100.0, work = work)
     // The room is stored with the answer, while the cameras are still open.
@@ -442,7 +444,7 @@ private fun firstVisit() {
     var now = 50.0
     val kept = ArrayList<SelfCal.Estimate>()
     class Visit(qualified: Boolean = true, place: (Sightings) -> Progress?) {
-        val sight = Sightings(Rig.design())
+        val sight = Sightings(Rig.design(ImageSize.PICO))
         val views = LensSurvey(sight)
         val first = if (qualified) answer(sight.rig, .03) else null
         val end: FirstLens
@@ -561,7 +563,7 @@ private fun firstVisit() {
 private fun closingOrders() {
     fun run(request: Int): Int {
         val old = SurveyVisit.begin("room", 1)
-        val sight = Sightings(Rig.design())
+        val sight = Sightings(Rig.design(ImageSize.PICO))
         var step = 0
         var asked = false
         fun handoff() {

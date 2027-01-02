@@ -281,6 +281,7 @@ private constructor(
             SelfCal.fit(
                 scenes.map { it.pose },
                 tracks,
+                design,
                 reference,
                 previous = previous,
                 visitId = visitId,

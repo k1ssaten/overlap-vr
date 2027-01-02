@@ -23,7 +23,7 @@ internal fun stalledVisit() {
     val guide = Guide(layout)
     val known =
         Known(
-            Rig(DoubleArray(33), 1.0),
+            Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
             Shape("box", DoubleArray(0)),
             listOf(a, b),
             DoubleArray(2),
@@ -83,7 +83,7 @@ internal fun betterPlace() {
         ): Cue {
             val known =
                 Known(
-                    Rig(DoubleArray(33), 1.0),
+                    Rig(DoubleArray(33), 1.0, image = ImageSize.PICO),
                     shape,
                     at,
                     DoubleArray(2),

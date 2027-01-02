@@ -21,7 +21,8 @@ internal fun selfCalibration() {
     doubleArrayOf(.012, -.009, .006, -.031, .001, -.048, .003, -.005, .002, .0636).copyInto(n, 18)
     n[30] = -.001
     n[31] = .009
-    val truth = Rig(n, 1.0)
+    val design = Rig.design(ImageSize.PICO)
+    val truth = Rig(n, 1.0, image = ImageSize.PICO)
     val skew = .002
     fun head(t: Double) =
         Move(
@@ -90,7 +91,7 @@ internal fun selfCalibration() {
             }
             .filter { it.size >= 4 }
     val tracks = observations(poses)
-    val fit = checkNotNull(SelfCal.fit(poses, tracks))
+    val fit = checkNotNull(SelfCal.fit(poses, tracks, design))
     check("independent points support a new calibration", fit.decision == SelfCal.Decision.REFIT)
     check(
         "a change in focal length cannot hide a change in camera angle",
@@ -101,17 +102,17 @@ internal fun selfCalibration() {
         "the eye times have a sign",
         abs(fit.skew - skew) < .0003 && abs(fit.rig.n[31] - n[31]) < .0006,
     )
-    val keep = checkNotNull(SelfCal.fit(poses, tracks, truth, skew))
+    val keep = checkNotNull(SelfCal.fit(poses, tracks, design, truth, skew))
     check("a good camera is left alone", keep.decision == SelfCal.Decision.KEEP)
-    val good = Rig(n.copyOf().also { it[12] += .4 }, 1.0)
+    val good = Rig(n.copyOf().also { it[12] += .4 }, 1.0, image = ImageSize.PICO)
     check(
         "a subpixel gain alone does not replace a good lens",
-        SelfCal.fit(poses, tracks, good, skew)?.decision == SelfCal.Decision.KEEP,
+        SelfCal.fit(poses, tracks, design, good, skew)?.decision == SelfCal.Decision.KEEP,
     )
-    val shifted = Rig(n.copyOf().also { it[11] += 2.0 }, 1.0)
+    val shifted = Rig(n.copyOf().also { it[11] += 2.0 }, 1.0, image = ImageSize.PICO)
     check(
         "a small horizontal offset that EyeShift can resolve does not replace the cameras",
-        SelfCal.fit(poses, tracks, shifted, skew)?.decision == SelfCal.Decision.KEEP,
+        SelfCal.fit(poses, tracks, design, shifted, skew)?.decision == SelfCal.Decision.KEEP,
     )
     val moving =
         tracks.mapIndexed { i, t ->
@@ -133,8 +134,9 @@ internal fun selfCalibration() {
                 it[12] -= 20
             },
             1.0,
+            image = ImageSize.PICO,
         )
-    val unsettled = checkNotNull(SelfCal.fit(poses, moving, wrong))
+    val unsettled = checkNotNull(SelfCal.fit(poses, moving, design, wrong))
     check(
         "most held-out points still have to stand still",
         unsettled.decision != SelfCal.Decision.REFIT,
@@ -155,14 +157,14 @@ internal fun selfCalibration() {
                     )
                 }
         }
-    val recovered = checkNotNull(SelfCal.fit(poses, contaminated))
+    val recovered = checkNotNull(SelfCal.fit(poses, contaminated, design))
     check("a wide sweep can recover a stationary consensus under mismatches", recovered.verified)
     check(
         "the same mismatches cannot discredit the correct lens in favour of a new one",
-        SelfCal.fit(poses, contaminated, truth, skew)?.decision != SelfCal.Decision.REFIT,
+        SelfCal.fit(poses, contaminated, design, truth, skew)?.decision != SelfCal.Decision.REFIT,
     )
-    val saved = checkNotNull(LensRecord.read(LensRecord.bytes(recovered, "room"), "room"))
-    val repeated = checkNotNull(SelfCal.fit(poses, contaminated, saved.rig, previous = saved))
+    val saved = checkNotNull(LensRecord.read(LensRecord.bytes(recovered, "room"), "room", ImageSize.PICO))
+    val repeated = checkNotNull(SelfCal.fit(poses, contaminated, design, saved.rig, previous = saved))
     check(
         "the same static minority can confirm the lens it established",
         repeated.decision == SelfCal.Decision.KEEP && repeated.rig.n.contentEquals(saved.rig.n),
@@ -187,7 +189,7 @@ internal fun selfCalibration() {
             noisy.map { t ->
                 t.map { p -> SelfCal.Point(p.frame, p.eye, p.u + p.eye * offset, p.v, p.scale) }
             }
-        return checkNotNull(SelfCal.fit(poses, moved, saved.rig, previous = saved))
+        return checkNotNull(SelfCal.fit(poses, moved, design, saved.rig, previous = saved))
     }
     check(
         "outliers in both sets do not cancel a saved lens",
@@ -199,16 +201,16 @@ internal fun selfCalibration() {
     )
     val slide =
         poses.map { Pose(it.t, Move.NONE.r, vec(it.p[0], .0, .0), DoubleArray(3), DoubleArray(3)) }
-    val partial = checkNotNull(SelfCal.fit(slide, observations(slide)))
+    val partial = checkNotNull(SelfCal.fit(slide, observations(slide), design))
     check(
         "an incorrect stereo model does not become trustworthy when mounting is unknown",
         !partial.verified,
     )
-    val stored = checkNotNull(LensRecord.read(LensRecord.bytes(fit, "repeat"), "repeat"))
+    val stored = checkNotNull(LensRecord.read(LensRecord.bytes(fit, "repeat"), "repeat", ImageSize.PICO))
     check(
         "a reloaded prefix must not count twice",
         stored.visitId == fit.visitId &&
-            SelfCal.fit(poses, tracks, stored.rig, previous = stored, visitId = fit.visitId) ===
+            SelfCal.fit(poses, tracks, design, stored.rig, previous = stored, visitId = fit.visitId) ===
                 stored,
     )
     check(
@@ -232,7 +234,7 @@ internal fun selfCalibration() {
         "convergence and timing can change between measurements",
         variance(25) > stored.covariance[25][25] && variance(33) > stored.covariance[33][33],
     )
-    val later = checkNotNull(SelfCal.fit(poses, observations(poses), stored.rig, previous = stored))
+    val later = checkNotNull(SelfCal.fit(poses, observations(poses), design, stored.rig, previous = stored))
     check(
         "new views refine the profile instead of fixing it in place",
         later.verified && later.spread < fit.spread && later.rig !== stored.rig,
@@ -243,7 +245,7 @@ internal fun selfCalibration() {
                 SelfCal.Point(it.frame, it.eye, it.u + if (it.eye == 1) 2.0 else .0, it.v, it.scale)
             }
         }
-    val changed = checkNotNull(SelfCal.fit(poses, bent, stored.rig, previous = stored))
+    val changed = checkNotNull(SelfCal.fit(poses, bent, design, stored.rig, previous = stored))
     fun disparity(rig: Rig): Double {
         val ray = rig.ray(812.0, 800.5, 0)
         val v = tv(rig.between, sub(mul(ray, 2.5), rig.offset))
@@ -254,7 +256,7 @@ internal fun selfCalibration() {
         changed.verified && disparity(changed.rig) - disparity(stored.rig) in 1.5..2.5,
     )
     val rotating = poses.map { Pose(it.t, it.r, DoubleArray(3), it.w, DoubleArray(3)) }
-    val pureTurn = SelfCal.fit(rotating, observations(rotating), stored.rig, previous = stored)
+    val pureTurn = SelfCal.fit(rotating, observations(rotating), design, stored.rig, previous = stored)
     check(
         "a saved lens cannot establish a metric baseline in a pure turn",
         pureTurn?.verified != true,
@@ -262,6 +264,6 @@ internal fun selfCalibration() {
     lensSurveyChecks(fit, keep, partial)
     check(
         "a still head cannot tell where the camera is",
-        SelfCal.fit(List(poses.size) { poses.first() }, tracks)?.decision != SelfCal.Decision.REFIT,
+        SelfCal.fit(List(poses.size) { poses.first() }, tracks, design)?.decision != SelfCal.Decision.REFIT,
     )
 }

@@ -2,7 +2,7 @@ package io.github.haor.overlap.core
 
 import kotlin.math.sqrt
 
-/** Default dimensions of the PICO rectified stream. */
+/** Dimensions of the PICO rectified stream. */
 const val PW = 1624
 const val PH = 1232
 /**
@@ -38,18 +38,18 @@ class Rig(
     val n: DoubleArray,
     val sizeBias: Double,
     val skew: Double = .0,
-    val image: ImageSize = ImageSize.PICO,
+    val image: ImageSize,
 ) {
     // The original stream uses a design projection even when a previous fit is available.
     // A second stream starts from its supplied lens and mounting values.
-    internal fun reference() = if (image == ImageSize.PICO) design() else this
+    internal fun reference() = if (image == ImageSize.PICO) design(image) else this
 
     companion object {
         /**
          * Start from the rectified field of view. No camera measurement belongs to the model
          * assets.
          */
-        fun design() = Rig(SelfCal.nominal().copyOf(33), 1.0)
+        fun design(image: ImageSize) = Rig(SelfCal.nominal(image).copyOf(33), 1.0, image = image)
     }
 
     private val flip = doubleArrayOf(1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0)
