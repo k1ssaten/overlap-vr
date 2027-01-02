@@ -19,6 +19,30 @@ public static class DesktopWindow {
     [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
     [DllImport("user32.dll")] public static extern bool PostMessageW(IntPtr window, uint msg, IntPtr w, IntPtr l);
 }
+// Windows counts the time of a process in ticks of 15.6 ms. An app that wakes up with the tick gets whole ticks for a few
+// microseconds of work, so the same idle app showed 0.3 and 2.9 percent. The cycle counter has no ticks.
+public static class Cycles {
+    [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+    [DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+    [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+    public static ulong Of(IntPtr process) {
+        ulong c;
+        if (!QueryProcessCycleTime(process, out c)) throw new System.ComponentModel.Win32Exception();
+        return c;
+    }
+    public static double PerSecond() {
+        double best = 0;
+        for (int i = 0; i < 5; i++) {
+            ulong a, b;
+            QueryThreadCycleTime(GetCurrentThread(), out a);
+            var t = System.Diagnostics.Stopwatch.StartNew();
+            while (t.ElapsedMilliseconds < 100) { }
+            QueryThreadCycleTime(GetCurrentThread(), out b);
+            best = Math.Max(best, (b - a) / t.Elapsed.TotalSeconds);
+        }
+        return best;
+    }
+}
 '@
 
 $desktop = Split-Path $PSScriptRoot
@@ -53,12 +77,15 @@ function Measure-Memory($stage) {
 
 function Measure-Background($stage, $goal) {
     $app.Refresh()
-    $before = $app.TotalProcessorTime
+    $second = [Cycles]::PerSecond()
+    $ticks = $app.TotalProcessorTime
+    $before = [Cycles]::Of($app.Handle)
     $watch = [Stopwatch]::StartNew()
     Start-Sleep -Seconds 20
     $app.Refresh()
     if ($app.HasExited -or $app.MainWindowHandle -ne [IntPtr]::Zero) { throw "Expected no window during $stage" }
-    $cpu = ($app.TotalProcessorTime - $before).TotalSeconds
+    $cpu = ([Cycles]::Of($app.Handle) - $before) / $second
+    Save-Metric "$stage CPU seconds in ticks" ($app.TotalProcessorTime - $ticks).TotalSeconds
     Save-Metric "$stage CPU seconds" $cpu
     Save-Metric "$stage percent of one core" (100 * $cpu / $watch.Elapsed.TotalSeconds) $goal
     Measure-Memory $stage
@@ -71,7 +98,8 @@ function Test-Cost {
     }
     Wait-For 'the window to close' { $app.MainWindowHandle -eq [IntPtr]::Zero }
     Start-Sleep -Seconds 3
-    Measure-Background 'closed, idle' 0.3
+    # Six cloud machines gave 0.55 to 0.88 percent by cycles.
+    Measure-Background 'closed, idle' 0.5
 
     Remove-Item "$work\end-steamvr"
     $dll = Get-Item "$data\steamvr\driver-*\bin\win64\driver_overlap.dll"
