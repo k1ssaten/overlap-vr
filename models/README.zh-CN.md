@@ -37,7 +37,7 @@ python models/infer.py models/example-left.jpg --right models/example-right.jpg 
 
 ## 检测模型
 
-[`Nets.kt`](../apps/spatial/app/src/main/kotlin/Nets.kt) 定义张量名称和解码方式。
+[`Nets.kt`](../apps/spatial/pico/src/main/kotlin/Nets.kt) 定义张量名称和解码方式。
 [`Eyes.kt`](../apps/spatial/app/src/main/kotlin/Eyes.kt) 使用左眼图像。
 所有张量都按行存储，数据类型为 float32。
 

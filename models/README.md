@@ -41,7 +41,7 @@ or `--shape 1.0` to try a different housing.
 
 ## Finder
 
-[`Nets.kt`](../apps/spatial/app/src/main/kotlin/Nets.kt) defines the tensor names and decoding.
+[`Nets.kt`](../apps/spatial/pico/src/main/kotlin/Nets.kt) defines the tensor names and decoding.
 [`Eyes.kt`](../apps/spatial/app/src/main/kotlin/Eyes.kt) uses the left image.
 All tensors use float32 and row-major order.
 

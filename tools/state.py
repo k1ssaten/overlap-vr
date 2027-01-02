@@ -63,7 +63,7 @@ def inventory(owners=()):
             # Skip the state of the coroutine itself.
             if "$" in owner and name in {"label", "result"}:
                 continue
-            if " final " not in line or ("MutableState " in line and name.endswith("$delegate")):
+            if " final " not in line or ("MutableState" in line and name.endswith("$delegate")):
                 fields[owner, name] = source
         elif "// " in line:
             op = re.search(r"\d+: (\w+) .*// (Field|Method|InterfaceMethod) ([^:]+):", line)
@@ -77,31 +77,31 @@ def inventory(owners=()):
             if kind == "Field":
                 if method == "init" and owner == key[0] and instruction.startswith("put"):
                     continue
-                write = instruction.startswith("put") or (
-                    name.endswith("$delegate") and method.startswith("set")
-                )
-                sites[key].append((write, (owner, method)))
+                sites[key].append((instruction.startswith("put"), (owner, method)))
             else:
                 callers[key].add((owner, method))
 
-    def users(site, visited):
-        if site in visited:
-            return
-        visited.add(site)
+    def users(site, write, delegate, visited):
         cls, method = site
+        # The setter of a delegate only reads the field that holds it.
+        write = write or delegate and method.startswith("set")
+        if (site, write) in visited:
+            return
+        visited.add((site, write))
         # Follow accessors through nested classes and read-only properties.
         if callers[site] and re.match(r"access\$|(?:get|set|is)[A-Z]", method):
             for caller in callers[site]:
-                yield from users(caller, visited)
+                yield from users(caller, write, delegate, visited)
         else:
-            yield f"{cls}.{method}"
+            yield write, f"{cls}.{method}"
 
     for (cls, name), source in sorted(fields.items()):
         if owners and cls.split("$")[0] not in owners:
             continue
         reads, writes = set(), set()
         for write, site in sites[cls, name]:
-            (writes if write else reads).update(users(site, set()))
+            for changes, user in users(site, write, name.endswith("$delegate"), set()):
+                (writes if changes else reads).add(user)
         yield source, cls, name.removesuffix("$delegate"), writes, reads
 
 
