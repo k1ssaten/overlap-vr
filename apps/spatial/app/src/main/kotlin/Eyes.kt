@@ -103,19 +103,6 @@ class CameraMeasure(
     private val mayOpen: () -> Boolean,
     private val recall: Recall? = null,
 ) : Measure {
-    constructor(
-        context: Context,
-        kit: Kit,
-        brain: Brain,
-        track: PoseTrack,
-        list: List<Station>?,
-        sight: Sightings,
-        quiet: Boolean,
-        wanted: () -> Boolean,
-        mayOpen: () -> Boolean,
-        recall: Recall? = null,
-    ) : this(context, kit, vision = brain, track, list, sight, quiet, wanted, mayOpen, recall)
-
     private val epoch = Hub.epoch
     private val world = Hub.room
 
@@ -209,6 +196,7 @@ class CameraMeasure(
             ::place,
             ::bootTime,
             Hub::note,
+            { Log.e(TAG, "surroundings", it) },
         )
     }
 
@@ -782,15 +770,6 @@ class CameraMeasure(
         }
     }
 }
-
-internal fun lateAnswer(
-    kit: Kit,
-    brain: Brain,
-    list: List<Station>,
-    sight: Sightings,
-    rejected: (Rejection) -> Unit = {},
-    wanted: () -> Boolean = { true },
-): Progress? = lateAnswer(kit, vision = brain, list, sight, rejected, wanted)
 
 /**
  * The answer for a list that came after the stations were seen: no camera and no user is needed. It

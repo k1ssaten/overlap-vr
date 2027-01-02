@@ -462,7 +462,7 @@ private fun firstVisit() {
 
         init {
             views.watch(7, .0) { worker.submit(it).get() }
-            end = FirstLens(first, sight, worker, { true }, kept::add, place, { now }) {}
+            end = FirstLens(first, sight, worker, { true }, kept::add, place, { now }, {}) { throw it }
             check(end.answer(views.surroundings) == null && !end.ready)
         }
 

@@ -67,9 +67,6 @@ internal fun Say.heard(ring: Aim.State?, old: Say?) =
                 }
     )
 
-/** Two places that do not fit together. One alone cannot disagree with anything. */
-internal fun apart(c: Cue) = c.hint == Hint.UNSURE && c.targets.size >= 2
-
 /**
  * The guide has given up. The card has only Exit, so its words tell what comes after that.
  * [listed]: the SteamVR that runs now has given the list. Only then can the user check it there.

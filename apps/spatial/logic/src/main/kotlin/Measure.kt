@@ -11,7 +11,7 @@ import io.github.haor.overlap.core.Spotted
 import io.github.haor.overlap.core.Target
 
 /** Only a new completed sweep distinguishes the second failure from the first one. */
-internal fun stationCheck(
+fun stationCheck(
     checking: Boolean,
     failed: Boolean,
     measuredAgain: Boolean,
@@ -67,7 +67,7 @@ interface Measure : AutoCloseable {
 }
 
 /** The guide puts the current target first. Only a fit ties a bar to a station name. */
-internal fun partsOf(cue: Cue, list: List<Station>?, p: Progress): List<Pair<String, Double>> =
+fun partsOf(cue: Cue, list: List<Station>?, p: Progress): List<Pair<String, Double>> =
     if (list == null || p.stations.isEmpty())
         cue.targets.sortedByDescending { it.part }.mapIndexed { k, t -> "$k" to t.part }
     else
@@ -84,12 +84,12 @@ internal fun partsOf(cue: Cue, list: List<Station>?, p: Progress): List<Pair<Str
  */
 fun bodiesOf(
     p: Progress,
-    looks: List<Target>? = null,
-    done: List<Station>? = null,
+    looks: List<Target>?,
+    done: () -> List<Station> = { emptyList() },
 ): List<Target> {
     val seen = p.stations.filter { it.seen > 0 }
     val pair = seen.sortedByDescending { it.seen }.take(2)
-    val told by lazy { done ?: Hub.places }
+    val told by lazy(done)
     fun whole(s: Measured) =
         s in pair || s.seen >= Guide.PICTURES || told.any { near(it.at, s.at) }
     return seen.map { s ->
@@ -100,7 +100,7 @@ fun bodiesOf(
     }
 }
 
-internal fun countOf(targets: List<Target>, listed: Int?): Count {
+fun countOf(targets: List<Target>, listed: Int?): Count {
     val full = targets.count { it.part >= 1 }
     val seen = targets.count { it.outlined || it.part >= 1 }
     return Count(full, maxOf(listed ?: 0, seen), listed != null)
@@ -110,7 +110,7 @@ internal fun countOf(targets: List<Target>, listed: Int?): Count {
  * The count that the user sees. A station that is done shows at once. That one has to be measured
  * again, or is gone, shows only when it lasts: a picture that fails must not make the marks blink.
  */
-internal class SteadyCount {
+class SteadyCount {
     private var shown = Count(0, 0)
     private var less = Double.NaN
 

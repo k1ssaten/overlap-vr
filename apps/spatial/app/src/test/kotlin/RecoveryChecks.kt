@@ -279,7 +279,7 @@ private fun counts() {
     val parts = listOf(1.0, 1.0, .92)
     val targets = p.stations.zip(parts) { s, part -> Target(s.body, part, true, shape) }
     val cue = Cue(Step.DONE, targets, Way.AHEAD, null, Hint.NONE)
-    val guided = found(p, bodiesOf(p, cue.targets, emptyList()))
+    val guided = found(p, bodiesOf(p, cue.targets))
     check(guided.bodies.map { it.part } == parts && guided.bodies.all { it.outlined })
     check(guided.count == Count(2, 3, true) && guided.shown.map { it.seen } == listOf(13, 14, 0))
     check(
@@ -288,19 +288,19 @@ private fun counts() {
     check(guided.moved("", at(1.0)).count == Count(2, 3, true))
     // The last calculation of a first visit moves all stations. The looks stay what they were.
     val better = fit(13, 14, 12, off = .03)
-    check(bodiesOf(better, cue.targets, emptyList()).map { it.part } == parts)
+    check(bodiesOf(better, cue.targets).map { it.part } == parts)
     val listed = better.stations.mapIndexed { i, s -> Station("$i", 2, s.at) }
     check(partsOf(cue, listed, better).map { it.second } == parts)
     // The PC still gets every picture.
     check(guided.stations.map { it.seen } == listOf(13, 14, 12))
     // An answer after the guide: a pair is complete, also with the few pictures it needs.
     fun late(vararg seen: Int, done: List<Station> = emptyList()) =
-        fit(*seen).let { found(it, bodiesOf(it, null, done)).count }
+        fit(*seen).let { found(it, bodiesOf(it, null) { done }).count }
     check(late(8, 8) == Count(2, 2, true))
     check(late(8, 8, 3) == Count(2, 3, true))
     check(late(12, 12, 10) == Count(3, 3, true))
     val sparse = fit(12, 0, 12, 12)
-    val original = found(sparse, bodiesOf(sparse, null, emptyList()))
+    val original = found(sparse, bodiesOf(sparse, null))
     val stations = original.stations
     check(stations.confirmedViews(null).isEmpty() && original.count.done == 3)
     val saved = mapOf("1" to 14, "2" to 14, "other" to 14)

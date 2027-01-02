@@ -13,14 +13,41 @@ import io.github.haor.overlap.core.sub
 import io.github.haor.overlap.core.tv
 import kotlin.math.abs
 
-class Removal internal constructor(val number: Int, now: Double) {
+/**
+ * The stations get their numbers in the order in which the user has found them. The PC shows the
+ * same ones, so both take them from here. The places are in the headset's world.
+ */
+object Numbers {
+    private val places = ArrayList<DoubleArray>()
+
+    /** Another visit, or another world. */
+    @Synchronized fun clear() = places.clear()
+
+    @Synchronized fun snapshot() = places.toList()
+
+    @Synchronized
+    fun restore(saved: List<DoubleArray>) {
+        places.clear()
+        places.addAll(saved)
+    }
+
+    @Synchronized
+    fun of(p: DoubleArray): Int {
+        val old = places.indexOfFirst { distance2(it, p) < .25 }
+        if (old >= 0) return old + 1
+        places += p
+        return places.size
+    }
+}
+
+class Removal(val number: Int, now: Double) {
     val until = now + 5.0
 
     fun canUndo(now: Double) = now < until
 }
 
 /** The name beside a station with its cross out, in the frame of the guide. Half its size, in metres. */
-internal class OpenName(val choice: StationChoice, val at: Move, val halfWidth: Double, val halfHeight: Double) {
+class OpenName(val choice: StationChoice, val at: Move, val halfWidth: Double, val halfHeight: Double) {
     fun inFrame(m: Move) = OpenName(choice, m * at, halfWidth, halfHeight)
 
     /** The user looks at it. The eyes are known to about one degree. */
@@ -36,7 +63,7 @@ internal class OpenName(val choice: StationChoice, val at: Move, val halfWidth: 
 }
 
 /** A chip appears only after a second, closer look at a measured outline. */
-internal class StationFocus {
+class StationFocus {
     private var looking: Move? = null
     private var since = .0
     private var choice: StationChoice? = null

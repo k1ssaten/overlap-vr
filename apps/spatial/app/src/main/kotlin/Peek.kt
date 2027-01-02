@@ -10,7 +10,6 @@ import io.github.haor.overlap.core.NoOutput
 import io.github.haor.overlap.core.Pose
 import io.github.haor.overlap.core.PoseTrack
 import io.github.haor.overlap.core.View
-import io.github.haor.overlap.core.norm
 import java.util.Locale
 
 /** A short look and what it took, s. */
@@ -31,8 +30,23 @@ class Peeked(
 /** The newest head pose with speeds that are known. */
 fun PoseTrack.now(): Pose? = at(last - .013)
 
-/** The head is calm enough for a picture. */
-fun calm(p: Pose) = norm(p.w) < .8
+/** A supplemental look has no reference images and cannot enter DriftTracker's observation history. */
+internal fun Hub.inspect(look: StationLooks.Look, current: () -> Boolean) {
+    fun active() = current() && synchronized(outgoing) { look.valid() } && mayUseCamera()
+    if (!active() || !camerasMayOpen()) return
+    val heat = Cost.heat()
+    if (!synchronized(outgoing) { look.begin(bootTime(), heat, track.now()) }) return
+    val result =
+        peek(
+            brain, look.tracker.glance, mapOf(look.index to look.body), Math.PI / 180,
+            track, ::active, newView = look::newView,
+        )
+    if (!active()) return
+    synchronized(outgoing) {
+        if (!current() || !look.valid()) return
+        look.finish(result.seen)
+    }
+}
 
 fun peek(
     @Suppress("UNUSED_PARAMETER") context: Context,

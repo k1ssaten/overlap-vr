@@ -127,33 +127,6 @@ fun Hub.progress(cue: Cue, list: List<Station>?, p: Progress): List<Pair<String,
     return bars
 }
 
-/**
- * The stations get their numbers in the order in which the user has found them. The PC shows the
- * same ones, so both take them from here. The places are in the headset's world.
- */
-internal object Numbers {
-    private val places = ArrayList<DoubleArray>()
-
-    /** Another visit, or another world. */
-    @Synchronized fun clear() = places.clear()
-
-    @Synchronized fun snapshot() = places.toList()
-
-    @Synchronized
-    fun restore(saved: List<DoubleArray>) {
-        places.clear()
-        places.addAll(saved)
-    }
-
-    @Synchronized
-    fun of(p: DoubleArray): Int {
-        val old = places.indexOfFirst { distance2(it, p) < .25 }
-        if (old >= 0) return old + 1
-        places += p
-        return places.size
-    }
-}
-
 /** A finished fit places every station, including ones with no pictures. */
 internal fun completedParts(stations: List<Station>) =
     stations.map { it.id to if (it.seen > 0) 1.0 else .0 }

@@ -12,8 +12,11 @@ import io.github.haor.overlap.core.norm
 import io.github.haor.overlap.core.sub
 import io.github.haor.overlap.core.unit
 
+/** The head is calm enough for a picture. */
+fun calm(p: Pose) = norm(p.w) < .8
+
 /** A verdict belongs to the survey, even when the room has a new origin. */
-internal data class StationMarks(
+data class StationMarks(
     val confirmed: Set<String> = emptySet(),
     val mismatched: Set<String> = emptySet(),
     // The answer behind each verdict. SteamVR can have listed fewer mounts for the first one.
@@ -62,7 +65,7 @@ private fun newBearing(previous: DoubleArray?, body: Move, pose: Pose): Boolean 
 }
 
 /** Compare independent bearings as well as the ranges from the outlines. */
-internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
+class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
     private class Ray(val eye: DoubleArray, val at: DoubleArray) {
         val direction = unit(sub(at, eye))
 
@@ -207,26 +210,8 @@ internal class StationLooks(private val publish: (StationMarks) -> Unit = {}) {
     }
 }
 
-/** A supplemental look has no reference images and cannot enter DriftTracker's observation history. */
-internal fun Hub.inspect(look: StationLooks.Look, current: () -> Boolean) {
-    fun active() = current() && synchronized(outgoing) { look.valid() } && mayUseCamera()
-    if (!active() || !camerasMayOpen()) return
-    val heat = Cost.heat()
-    if (!synchronized(outgoing) { look.begin(bootTime(), heat, track.now()) }) return
-    val result =
-        peek(
-            context, look.tracker.glance, mapOf(look.index to look.body), Math.PI / 180,
-            track, ::active, newView = look::newView,
-        )
-    if (!active()) return
-    synchronized(outgoing) {
-        if (!current() || !look.valid()) return
-        look.finish(result.seen)
-    }
-}
-
 /** Show the additional observations without changing the answer sent for alignment. */
-internal fun Found.forWindow(marks: StationMarks): Found {
+fun Found.forWindow(marks: StationMarks): Found {
     val extra = marks.forFit(this).confirmed
     if (extra.isEmpty()) return this
     return Found(

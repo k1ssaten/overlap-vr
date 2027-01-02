@@ -9,6 +9,9 @@ import io.github.haor.overlap.core.SelfCal
 import io.github.haor.overlap.core.Sightings
 import kotlin.math.sqrt
 
+/** A late answer can use places already accepted by the guide. Read them only if needed. */
+internal fun Hub.bodiesOf(p: Progress) = bodiesOf(p, null) { places }
+
 /** A new measurement can have finished already when the old worker comes back. */
 internal class SurveyVisit(val world: String, val epoch: Long) {
     @Volatile

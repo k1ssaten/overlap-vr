@@ -1,6 +1,5 @@
 package io.github.haor.overlap
 
-import android.util.Log
 import io.github.haor.overlap.core.BackdropMemory
 import io.github.haor.overlap.core.LensSurvey
 import io.github.haor.overlap.core.Progress
@@ -21,7 +20,7 @@ private const val CLOSING = 20.0
  * steps has a thread of its own, and nothing that is ready waits for the next step to be stored:
  * the user can go on, leave, or take the headset off at any time.
  */
-internal class FirstLens(
+class FirstLens(
     /** Null if the guide has no answer to fall back on. */
     private val first: Progress?,
     private val sight: Sightings,
@@ -33,6 +32,7 @@ internal class FirstLens(
     private val place: (Sightings) -> Progress?,
     private val clock: () -> Double,
     private val note: (String) -> Unit,
+    private val surroundingsFailed: (Exception) -> Unit,
 ) {
     private class Fitted(val views: LensSurvey, val lens: SelfCal.Estimate?)
 
@@ -58,7 +58,7 @@ internal class FirstLens(
                 try {
                     views.remember(target, active = awake)
                 } catch (e: Exception) {
-                    Log.e(TAG, "surroundings", e)
+                    surroundingsFailed(e)
                 }
             }
         val trial = lens?.let(sight::recalibrated)

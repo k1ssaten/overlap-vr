@@ -2,10 +2,8 @@ package io.github.haor.overlap
 
 import io.github.haor.overlap.core.*
 
-// The replay fits saved pictures without a guide that has already marked stations as done.
-internal object Hub {
-    val places = emptyList<Station>()
-}
+// The replay has no guide with previously accepted places.
+internal fun bodiesOf(p: Progress) = bodiesOf(p, null)
 
 private val rig =
     Rig(
