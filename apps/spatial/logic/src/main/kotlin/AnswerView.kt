@@ -14,6 +14,7 @@ data class AnswerView(
     val pictures: SweepStatus?,
     val storage: SweepStorage,
     val outdated: Boolean,
+    val resume: ResumeOffer?,
 ) {
     val saved
         get() =
@@ -42,6 +43,7 @@ fun AnswerState.view(): AnswerView {
         archive.seen?.status,
         archive.storage,
         archive.outdated,
+        capture.left?.offer,
     )
 }
 

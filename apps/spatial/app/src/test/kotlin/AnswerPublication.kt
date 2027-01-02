@@ -1,6 +1,9 @@
 package io.github.haor.overlap
 
+import io.github.haor.overlap.core.ImageSize
 import io.github.haor.overlap.core.Move
+import io.github.haor.overlap.core.Rig
+import io.github.haor.overlap.core.Sightings
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -23,6 +26,10 @@ internal fun answerPublication() {
         answers.archive.savingOffline()
         check(Hub.saved == null && !Hub.systemUpdated)
         answers.archive.keepRoom(null)
+        val sight = Sightings(Rig.design(ImageSize.PICO))
+        answers.capture.leave("home", sight, true) { 2.0 }
+        check(Hub.resumeUntil == 182.0 && Hub.resumeGuide)
+        answers.capture.discardInterrupted()
         val other = CompletableFuture.supplyAsync { answerView }
         check(other.get(5, TimeUnit.SECONDS) === empty)
     }

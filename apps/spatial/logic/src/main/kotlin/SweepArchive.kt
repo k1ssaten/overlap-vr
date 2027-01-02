@@ -52,6 +52,7 @@ class SweepArchive {
     }
 
     fun startCapture() {
+        seen = null
         unanswered = null
         survey = null
         storage = SweepStorage.NONE

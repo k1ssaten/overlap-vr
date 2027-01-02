@@ -84,6 +84,9 @@ data class PreviousMeasurement(
 /** How long a measurement that the user has left can go on, s. */
 private const val LEFT = 180.0
 
+/** A new offer replaces the previous one even if both have the same deadline. */
+class ResumeOffer internal constructor(val until: Double, val fromGuide: Boolean)
+
 /** Pictures can cross a short interruption, but never a change of tracking world. */
 class Unfinished(
     private val world: String,
@@ -92,6 +95,7 @@ class Unfinished(
     val fromGuide: Boolean = true,
 ) {
     val until = at + LEFT
+    val offer = ResumeOffer(until, fromGuide)
 
     fun resume(room: String, now: Double) = sight.takeIf { room == world && now < until }
 }
