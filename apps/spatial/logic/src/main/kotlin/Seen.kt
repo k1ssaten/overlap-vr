@@ -29,7 +29,7 @@ interface SurveyReview {
  * What was seen in one world of the headset. With it the answer for a list of stations that comes
  * later needs no new look.
  */
-data class Seen(
+class Seen(
     val room: String,
     val sight: Sightings,
     val until: Double = Double.POSITIVE_INFINITY,
@@ -43,6 +43,28 @@ data class Seen(
     private val measuredBeforeSleep: Double? = null,
     private val mapRoom: String? = null,
 ) {
+    val status = SweepStatus(room, offline?.count, tried, conflict, placing, rejection, gapAt != null, mapRoom)
+
+    // A different instance cancels work in flight. Even a change of the pending lens job
+    // or of the map evidence starts with no interrupted attempt or manual request.
+    fun freshRetry(
+        room: String = this.room,
+        sight: Sightings = this.sight,
+        until: Double = this.until,
+        tried: List<Station>? = this.tried,
+        pending: SurveyReview? = this.pending,
+        offline: PendingSweep? = this.offline,
+        conflict: String? = this.conflict,
+        placing: Boolean = this.placing,
+        rejection: Rejection? = this.rejection,
+        gapAt: Double? = this.gapAt,
+        measuredBeforeSleep: Double? = this.measuredBeforeSleep,
+        mapRoom: String? = this.mapRoom,
+    ) = Seen(
+        room, sight, until, tried, pending, offline, conflict, placing, rejection,
+        gapAt, measuredBeforeSleep, mapRoom,
+    )
+
     // The pictures can cross a world change. The answer calculated in the old world cannot.
     fun afterWorldChange(
         previous: String? = null,
@@ -51,7 +73,7 @@ data class Seen(
     ) =
         if (offline == null || until.isFinite()) null
         else
-            copy(
+            freshRetry(
                 sight = offline.sight,
                 pending = null,
                 tried = null,
@@ -68,10 +90,10 @@ data class Seen(
     fun acrossGap(world: String, now: Double, tracking: Pause): Seen? {
         val start = gapAt ?: return null
         if (room == world || tracking.afterSleep(now, now - start) != Pause.Room.FOUND) return null
-        return copy(room = world, tried = null, placing = false)
+        return freshRetry(room = world, tried = null, placing = false)
     }
 
-    fun reliesOnMap(world: String) = mapRoom == world || gapAt != null && room == world
+    fun reliesOnMap(world: String) = status.reliesOnMap(world)
 
     // The list can come minutes after the only fresh comparison. Keep the pictures in their
     // original frame so that ordinary placement is available at every step.
@@ -79,13 +101,13 @@ data class Seen(
         if (measuredBeforeSleep == null || mapRoom != null) return this
         return when (tracking.afterSleep(now, wake.awake(now))) {
             Pause.Room.UNKNOWN -> this
-            Pause.Room.FOUND -> copy(mapRoom = world)
+            Pause.Room.FOUND -> freshRetry(mapRoom = world)
             else -> withoutMap()
         }
     }
 
     fun withoutMap() =
-        if (measuredBeforeSleep == null) this else copy(measuredBeforeSleep = null, mapRoom = null)
+        if (measuredBeforeSleep == null) this else freshRetry(measuredBeforeSleep = null, mapRoom = null)
 
     fun onMap(
         fit: Found,
@@ -101,25 +123,20 @@ data class Seen(
         }
     }
 
-    fun needsPlacement(world: String) = room != world && offline != null
+    fun needsPlacement(world: String) = status.needsPlacement(world)
 
     // Sleep can cancel the final lens fit before it rebuilds the surroundings in sight.
     val surroundings
         get() = offline?.surroundings ?: sight.backdrops
 
-    fun rejects(session: StationSession, now: Double) =
-        rejection != null &&
-            tried != null &&
-            tried === session.measurement &&
-            session.settledFor(offline?.count ?: 2, now)
+    fun rejects(session: StationSession, now: Double) = status.rejects(session, now)
 
-    fun placingIn(session: StationSession, world: String) =
-        placing && needsPlacement(world) && tried != null && tried === session.measurement
+    fun placingIn(session: StationSession, world: String) = status.placingIn(session, world)
 
     // Give the user time to put the headset on. The correction clock starts at recognition.
     fun placed(session: StationSession, now: Double): Seen {
         val partial = session.guide.size < checkNotNull(offline).count
-        return copy(
+        return freshRetry(
             placing = false,
             measuredBeforeSleep = null,
             mapRoom = null,
@@ -174,7 +191,7 @@ data class Seen(
         conflict: String?,
     ): Seen {
         if (completed)
-            return copy(
+            return freshRetry(
                 tried = list,
                 conflict = conflict,
                 placing = false,

@@ -348,7 +348,7 @@ private fun visits(work: (() -> Unit) -> Unit) {
 private fun afterTwoSleeps(first: Seen, opposite: Pose) {
     var saved = first
     repeat(2) { sleep ->
-        saved = saved.copy(placing = true, tried = listOf(Station("new", 2, Move.NONE)))
+        saved = saved.freshRetry(placing = true, tried = listOf(Station("new", 2, Move.NONE)))
         repeat(3) { change ->
             saved = checkNotNull(saved.afterWorldChange())
             check(

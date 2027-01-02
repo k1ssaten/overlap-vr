@@ -74,12 +74,9 @@ class Survey(
         return Survey(reduced, remaining, floor, headY, views, rivals = rivals)
     }
 
-    /** SteamVR can correct the excluded place while the other mounts still agree. */
-    fun matches(list: List<Station>): Boolean {
-        val excluded = fit.misplaced ?: return fit.fits(list, known.shape)
-        val others = list.filterNot { it.id == excluded }
-        return others.size >= 2 && fit.fits(others, known.shape)
-    }
+    val summary = RoomSummary(fit, floor, known.shape)
+
+    fun matches(list: List<Station>) = summary.matches(list)
 
     /** A new listing for the same ID can supply a prediction, never a sighting. */
     fun excluded(list: List<Station>): String? =

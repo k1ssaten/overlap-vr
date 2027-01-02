@@ -18,6 +18,11 @@ internal fun answerPublication() {
         check(Hub.found == null && Hub.locked == 2)
         changeAnswer { fits.install(fit, null, 2, measured = true, samePictures = true) }
         linkRead()
+        answers.archive.systemChanged()
+        check(Hub.systemUpdated)
+        answers.archive.savingOffline()
+        check(Hub.saved == null && !Hub.systemUpdated)
+        answers.archive.keepRoom(null)
         val other = CompletableFuture.supplyAsync { answerView }
         check(other.get(5, TimeUnit.SECONDS) === empty)
     }

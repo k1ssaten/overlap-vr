@@ -170,5 +170,4 @@ fun layoutOf(l: List<Station>) = Layout(l.map { Listed(it.id, it.at.r, it.at.p) 
 /** The generation of all stations in a list; 0: not known. */
 fun kindOf(l: List<Station>) = l.map { it.kind }.filter { it != 0 }.distinct().singleOrNull() ?: 0
 
-
 enum class Rejection { LIST, ACCURACY }

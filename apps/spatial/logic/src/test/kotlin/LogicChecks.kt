@@ -24,6 +24,7 @@ import kotlin.random.Random
 
 fun main() {
     fitStateChecks()
+    sweepArchiveChecks()
     installTimeouts()
     placement()
     finishBar()

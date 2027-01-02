@@ -24,7 +24,7 @@ import kotlin.math.sin
 private fun listCorrections(recent: Seen, session: StationSession) {
     val list = session.live
     val answer = Found(recent.room, list, list = list, at = .0)
-    val saved = recent.copy(tried = list)
+    val saved = recent.freshRetry(tried = list)
     fun shifted(m: Double) =
         listOf(list[0], Station(list[1].id, 2, Move(Move.NONE.r, vec(m, .0, 3.0))))
     val current = session.received(shifted(.004))
@@ -32,7 +32,7 @@ private fun listCorrections(recent: Seen, session: StationSession) {
         crops.retry(next, recent.room, answer, confirmed = true)
     check(saved.retry(current, recent.room, answer)) // No confirmation yet.
     check(!aligned(current))
-    check(aligned(current, saved.copy(rejection = Rejection.ACCURACY)))
+    check(aligned(current, saved.freshRetry(rejection = Rejection.ACCURACY)))
     // Another 4 mm from this update is already 8 mm from the accepted measurement.
     check(aligned(current.received(shifted(.008))))
     check(aligned(current.received(list.reversed())))
@@ -114,19 +114,19 @@ internal fun waitingChecks() {
     check(failed.rejects(live, .0))
     check(!failed.rejects(StationSession(list, true), 180.0))
     check(!failed.rejects(StationSession(), 180.0))
-    check(!failed.copy(rejection = null).rejects(live, 180.0))
+    check(!failed.freshRetry(rejection = null).rejects(live, 180.0))
     val larger = list + Station("third", 2, Move.NONE)
     val previous = Found("before", larger, list = larger, at = .0)
     check(!failed.retry(live, "before"))
     check(failed.retry(live.received(larger), "before"))
     check(!failed.rejects(live.received(larger), 180.0))
-    val four = failed.copy(offline = PendingSweep(sight, 4, .05, 1.55))
+    val four = failed.freshRetry(offline = PendingSweep(sight, 4, .05, 1.55))
     val pair = StationSession().received(list, now = 10.0)
     check(!four.rejects(pair, 129.9))
     check(four.rejects(pair.received(list.toList(), now = 129.0), 130.0))
     val third = pair.received(larger, now = 131.0)
     check(four.retry(third, "before") && !four.rejects(third, 300.0))
-    check(!four.copy(tried = larger).rejects(third, 132.0))
+    check(!four.freshRetry(tried = larger).rejects(third, 132.0))
     check(failed.reusable("before", 86400.0, previous, larger))
     val recent = Seen("before", sight, until = 120.0)
     listCorrections(recent, live)
@@ -139,11 +139,11 @@ internal fun waitingChecks() {
     check(!first.retry(StationSession(), "before"))
     check(first.retry(live, "before") && !first.needsPlacement("before"))
     // A long wait, a display pause preserving the frame and a change of world.
-    check(first.until > 86400.0 && first.copy(tried = list).retry(live, "before").not())
+    check(first.until > 86400.0 && first.freshRetry(tried = list).retry(live, "before").not())
     val after = checkNotNull(first.afterWorldChange())
     check(after.retry(live, "after") && after.needsPlacement("after"))
     check(!after.retry(StationSession(list, true), "after"))
-    val fitting = after.copy(tried = list, placing = true)
+    val fitting = after.freshRetry(tried = list, placing = true)
     check(fitting.placingIn(live, "after"))
     check(!fitting.placingIn(live.received(larger), "after"))
     check(!fitting.placingIn(StationSession(list, true), "after"))
@@ -152,7 +152,7 @@ internal fun waitingChecks() {
     val placed = fitting.placed(live, 86400.0)
     check(!placed.placingIn(live, "after") && placed.until == 86460.0)
     check(placed.afterWorldChange() == null)
-    val partial = fitting.copy(offline = PendingSweep(sight, 3, .05, 1.55))
+    val partial = fitting.freshRetry(offline = PendingSweep(sight, 3, .05, 1.55))
     check(partial.placed(live, 86400.0).until.isInfinite())
     check(Seen("before", sight, until = 60.0).afterWorldChange() == null)
 
@@ -206,10 +206,10 @@ internal fun waitingChecks() {
 private fun retryLifetime(first: Seen, live: StationSession) {
     val list = live.live
     val fresh = live.ended().received(list.toList())
-    val source = first.copy(tried = list)
+    val source = first.freshRetry(tried = list)
     val fit = Found(first.room, list, list = list, at = .0)
     fun needsRequest(s: Seen) = s.retry(fresh, "awake", fit.moved("awake", Move.NONE))
-    val foreign = checkNotNull(source.afterWorldChange()).copy(tried = list)
+    val foreign = checkNotNull(source.afterWorldChange()).freshRetry(tried = list)
     check(!needsRequest(foreign))
     check(foreign.afterSolve(fresh.live, 2.0, false, null, null) === foreign)
     foreign.request()
@@ -218,11 +218,11 @@ private fun retryLifetime(first: Seen, live: StationSession) {
         ClosedSurvey(SurveyVisit("awake", 1), LensSurvey(first.sight), first.sight, {}, { true }) {
             null
         }
-    val queued = foreign.copy(pending = job)
+    val queued = foreign.freshRetry(pending = job)
     check(queued.due(fresh.live, 2.5) && !needsRequest(queued))
     queued.afterSolve(fresh.live, 3.0, false, null, null)
     queued.request()
-    val taken = queued.copy(pending = null)
+    val taken = queued.freshRetry(pending = null)
     check(taken.due(fresh.live, 3.5) && !needsRequest(taken))
     check(foreign.afterSolve(list, 3.0, true, null, null).due(fresh.live, 3.0))
     check(!live.ended().needsSolve(null) && fresh.needsSolve(list))
@@ -303,7 +303,7 @@ private fun offlineSleep(first: Seen, live: StationSession) {
         val without = sweep.withoutMap()
         check(without.due(list, now) && without.onMap(current, full, now, head, tracking) == null)
         check(sweep.afterWorldChange(world)!!.onMap(current, full, now, head, tracking) == null)
-        val placed = sweep.copy(tried = list, placing = true).placed(live, now)
+        val placed = sweep.freshRetry(tried = list, placing = true).placed(live, now)
         check(!placed.reliesOnMap(world))
         fun shifted(m: Double) =
             listOf(list[0], Station(list[1].id, 2, Move(Move.NONE.r, vec(m, .0, 3.0))))
@@ -325,7 +325,7 @@ private fun offlineSleep(first: Seen, live: StationSession) {
 
     for (duration in listOf(5.0, 60.0, 600.0)) for (early in listOf(false, true)) {
         check(replay(duration, early))
-        check(replay(duration, early, first.copy(pending = closing)))
+        check(replay(duration, early, first.freshRetry(pending = closing)))
     }
     check(replay(5.0, twice = true))
     check(!replay(5.0, twice = true, comparison = null))
@@ -333,8 +333,8 @@ private fun offlineSleep(first: Seen, live: StationSession) {
     check(!replay(5.0, comparison = Pause.Comparison(true, .01, .0)))
     check(!replay(5.0, comparison = null))
     check(!replay(5.0, disconnect = true))
-    check(!replay(5.0, source = first.copy(room = "")))
-    check(!replay(5.0, source = first.copy(offline = PendingSweep(first.sight, 3, .0, 1.55))))
+    check(!replay(5.0, source = first.freshRetry(room = "")))
+    check(!replay(5.0, source = first.freshRetry(offline = PendingSweep(first.sight, 3, .0, 1.55))))
 }
 
 /** A late answer can only use a map comparison that covers its own sweep. */
@@ -358,7 +358,7 @@ private fun poseGap(first: Seen, live: StationSession) {
     check(ready.offline === first.offline && ready.sight === first.offline!!.sight)
     check(waiting.acrossGap("after", 11.1, tracking) == null)
     // A later comparison cannot vouch for pictures from disk or an earlier world.
-    for (old in listOf(first.copy(room = ""), waiting)) {
+    for (old in listOf(first.freshRetry(room = ""), waiting)) {
         val other = checkNotNull(old.afterWorldChange("after", 10.0))
         check(other.acrossGap("new", 10.71, tracking) == null)
     }

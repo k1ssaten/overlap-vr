@@ -29,14 +29,15 @@ internal fun measuredRoom(): Survey {
 internal fun fitStateChecks() {
     val room = measuredRoom()
     val k = Kept(room.fit, room.known, 2.0, DoubleArray(3))
-    val places = FitState()
+    val state = AnswerState()
+    val places = state.fit
     places.keepPlaces(mounts, 1.0)
     places.install(room.fit, k, 2, measured = true, samePictures = true)
-    val measured = places.view()
+    val measured = state.view()
     check(measured.measurement.at == 1.0 && measured.usableFit === room.fit)
     places.worldChanged(null, true, false, null)
     places.worldChanged(null, true, false, null)
-    check(places.view().usableFit == null && places.compared(Pause.Room.UNKNOWN) == null)
+    check(state.view().usableFit == null && places.compared(Pause.Room.UNKNOWN) == null)
     check(places.checkingSleep && places.compared(Pause.Room.OTHER) == null)
     check(places.compared(Pause.Room.FOUND) == null && places.tracker == null)
     places.install(room.fit, k, 2, measured = true, samePictures = false)
