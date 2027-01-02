@@ -14,24 +14,12 @@ import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 
 /** Activities and Stage compositions overlap during a handoff. Only the main thread counts them. */
 internal object Foreground {
-    @Volatile private var count = 0
-    @Volatile private var hiddenAt = Double.NEGATIVE_INFINITY
-
     val visible
-        get() = count > 0
+        get() = Hub.safety.visible
 
-    // Keep a warm loader through a brief gap between the window and the Stage.
-    val justHidden
-        get() = bootTime() - hiddenAt < 1
+    fun show() = Hub.safety.show()
 
-    fun show() {
-        count++
-    }
-
-    fun hide() {
-        if (count == 1) hiddenAt = bootTime()
-        count--
-    }
+    fun hide() = Hub.safety.hide()
 
     /** The window is on the display. While the room opens it stays in front of the room. */
     @Volatile var window = false

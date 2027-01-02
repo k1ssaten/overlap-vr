@@ -23,6 +23,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 fun main() {
+    cameraPolicyChecks()
     fitStateChecks()
     sweepArchiveChecks()
     captureStateChecks()

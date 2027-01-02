@@ -1,7 +1,5 @@
 package io.github.haor.overlap
 
-import android.Manifest
-import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
@@ -62,28 +59,19 @@ class Runner : Service() {
         // The camera type lets the app look for the stations by itself after a sleep.
         val link = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         val camera = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
-        val permitted =
-            intent != null &&
-                checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        // A repeat start can arrive after onStop. Keep the active type until permission is lost.
-        if (permitted && Hub.cameraService && !Foreground.visible) return START_NOT_STICKY
-        var useCamera = permitted && Foreground.visible
-        try {
-            try {
+        val result =
+            Hub.safety.promote(intent != null) { useCamera ->
                 startForeground(1, note, if (useCamera) link or camera else link)
-            } catch (e: SecurityException) {
-                if (!useCamera) throw e
-                Hub.note("no camera in the background: $e")
-                useCamera = false
-                startForeground(1, note, link)
             }
-        } catch (e: RuntimeException) {
-            if (e !is ForegroundServiceStartNotAllowedException && e !is SecurityException) throw e
-            Hub.serviceRefused()
-            Hub.note("foreground service refused: $e")
-            stopSelf(startId)
-            return START_NOT_STICKY
+        when (result) {
+            CameraPolicy.Start.KEEP -> return START_NOT_STICKY
+            CameraPolicy.Start.REFUSED -> {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            CameraPolicy.Start.CAMERA, CameraPolicy.Start.TRACKING -> Unit
         }
+        val useCamera = result == CameraPolicy.Start.CAMERA
         Hub.start(useCamera)
         if (useCamera && BuildConfig.FLAVOR == "headset") Hub.brain.warm()
         handler.removeCallbacks(look)
@@ -106,14 +94,7 @@ class Runner : Service() {
 
         fun start(c: Context) {
             if (cameraOwner.value == CameraOwner.INSTALL) return
-            try {
-                c.startForegroundService(Intent(c, Runner::class.java))
-            } catch (e: RuntimeException) {
-                if (e !is ForegroundServiceStartNotAllowedException && e !is SecurityException)
-                    throw e
-                Hub.serviceRefused()
-                Hub.note("foreground service refused: $e")
-            }
+            Hub.safety.requestService { c.startForegroundService(Intent(c, Runner::class.java)) }
         }
     }
 }

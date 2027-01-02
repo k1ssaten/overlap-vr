@@ -3,7 +3,6 @@ package io.github.haor.overlap
 import android.annotation.SuppressLint
 import android.content.Context
 import android.net.wifi.WifiManager
-import android.os.SystemClock
 import io.github.haor.overlap.core.Openings
 import io.github.haor.overlap.core.Progress
 import io.github.haor.overlap.Foreground.visible
@@ -11,10 +10,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Now on the clock of the head poses, s. */
-fun bootTime() = SystemClock.elapsedRealtimeNanos() * 1e-9
+fun bootTime() = AndroidSystem.bootNanos() * 1e-9
 
 /** Stands still while the headset sleeps, s. */
-fun awakeTime() = System.nanoTime() * 1e-9
+fun awakeTime() = AndroidSystem.awakeNanos() * 1e-9
 
 /**
  * Hub serializes service starts and stops. The display query takes displayRead, then Wake. The pose
@@ -74,6 +73,8 @@ object Hub {
     val devices
         get() = Link.replies.devices
 
+    internal val safety =
+        CameraPolicy(AndroidSystem, wake, this, outgoing, ::currentRoom, { measuringStations }, this::note)
     internal val openings = Openings()
     private val visionHost =
         VisionHost(
@@ -116,7 +117,7 @@ object Hub {
     fun prepare(c: Context) {
         context = c
         Updates.prepare()
-        watchDisplay(c)
+        safety.watchDisplay { Visit.displayOff() }
         memory = Memory(c)
         val id = memory.id
         headsetCode = id.takeLast(4).uppercase()
@@ -133,7 +134,7 @@ object Hub {
 
     @Synchronized
     fun start(camera: Boolean) {
-        val starting = startService(camera)
+        val starting = safety.startService(camera)
         if (starting) {
             idleSince = awakeTime()
             world()
@@ -155,7 +156,7 @@ object Hub {
     @Synchronized
     fun stop() {
         if (!alive) return
-        stopService()
+        safety.stopService()
         synchronized(outgoing) { updateRecallStation() }
         worker = null
         poses.stop()
@@ -193,7 +194,7 @@ object Hub {
             if (pc != null || visible) idleSince = awakeTime()
             if (now - minded > (if (seeking) .08 else .5)) {
                 minded = now
-                checkPermission()
+                safety.checkPermission()
                 scheduleBackgroundWork()
             }
 
